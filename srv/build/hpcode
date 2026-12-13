@@ -20,7 +20,9 @@ hp_model "$model" "$tmp" "$src"
   printf '\tINCLUDE\t%s\nhpcode_end\n' "$(abspath "$src")"
 } > "$tmp/all.a"
 out2=${2:-}
-if ! "$SASM" -e -N -h -o "$tmp/out.hex" "$tmp/all.a" 2> "$tmp/err"; then
+# the input as a relative path: the HP tools' getopt takes an argument starting with / for options
+rel=$(python3 -I -c 'import os, sys; print(os.path.relpath(sys.argv[1]))' "$tmp/all.a")
+if ! "$SASM" -e -N -h -o "$tmp/out.hex" "$rel" 2> "$tmp/err"; then
   cat "$tmp/err" >&2; exit 1
 fi
 [ -s "$tmp/err" ] && cat "$tmp/err" >&2                   # sasm ": warning:" lines do not fail

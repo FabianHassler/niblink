@@ -18,7 +18,9 @@ base=$(basename "$src"); base=${base%.*}
 gen=$tmp/$base.a                                        # rplcomp output, named like the source
 "$RPLCOMP" "$src" "$gen" "$tmp/rpl.ext" > "$tmp/rplout" 2>&1 || { cat "$tmp/rplout" >&2; exit 1; }
 printf 'fSX\tEQU\t%s\nf49\tEQU\t%s\n%s\tINCLUDE\t%s\n\tINCLUDE\t%s\n' "$fsx" "$f49" "$equs" "$entries" "$gen" > "$tmp/all.a"
-if ! "$SASM" -e -N -h -o "$tmp/out.hex" "$tmp/all.a" 2> "$tmp/err"; then
+# the input as a relative path: the HP tools' getopt takes an argument starting with / for options
+rel=$(python3 -I -c 'import os, sys; print(os.path.relpath(sys.argv[1]))' "$tmp/all.a")
+if ! "$SASM" -e -N -h -o "$tmp/out.hex" "$rel" 2> "$tmp/err"; then
   cat "$tmp/err" >&2; exit 1
 fi
 [ -s "$tmp/err" ] && { cat "$tmp/err" >&2; exit 1; }

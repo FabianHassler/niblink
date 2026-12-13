@@ -30,7 +30,9 @@ printf '%s\n' "TITLE $title" "OUTPUT __xx.o" "LLIST __xx.lr" "CONFIGURE $cfg" "N
 printf 'fSX\tEQU\t%s\nf49\tEQU\t%s\n%s\tNIBASC\t/HPHP48-X/\n\tINCLUDE\t%s/SupRomEntr.a\n\tINCLUDE\t%s/__head.a\n\tINCLUDE\t%s/__lib.a\n\tINCLUDE\t%s/__hash.a\n\tINCLUDE\t%s/__end.a\n' \
  "$fsx" "$f49" "$equs" "$work" "$work" "$work" "$work" "$work" > __tmp.a
 cd - > /dev/null                                          # sasm in the source directory: its INCLUDEs relative
-rc=0; "$SASM" -EHN -o "$work/__tmp.o" "$work/__tmp.a" 2> "$work/err.txt" || rc=$?
+# the input as a relative path: the HP tools' getopt takes an argument starting with / for options
+rel=$(python3 -I -c 'import os, sys; print(os.path.relpath(sys.argv[1]))' "$work/__tmp.a")
+rc=0; "$SASM" -EHN -o "$work/__tmp.o" "$rel" 2> "$work/err.txt" || rc=$?
 [ -s "$work/err.txt" ] && cat "$work/err.txt" >&2         # sasm ": warning:" lines do not fail
 if [ "$rc" -ne 0 ] || grep -qv ': warning: ' "$work/err.txt"; then exit 1; fi
 # the library CRC (the last 4 nibbles: CRC-16 of the nibbles from the size field on) and the header
