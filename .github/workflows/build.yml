@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: SDL3 (from source: the distribution's is older than 3.4)
+      - name: 'SDL3 (from source: the distribution''s is older than 3.4)'
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
