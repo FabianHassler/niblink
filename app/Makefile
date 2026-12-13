@@ -91,7 +91,7 @@ $(B)/help.c: ../docs/manual.md gui/mkhelp.py gui/help.h | $(B)
 	python3 -B gui/mkhelp.py ../docs/manual.md $@
 
 $(B)/nk_impl.o: gui/nk_impl.c gui/nkcfg.h | $(B)
-	$(CC) -O2 $(filter -m% -f% -O%,$(CFLAGS)) -w -std=c99 -Igui -Ithird_party $(SDLFLAGS) -c -o $@ $<
+	$(CC) -O2 $(filter -m% -f% -O%,$(CFLAGS)) $(ARCHFLAGS) -w -std=c99 -Igui -Ithird_party $(SDLFLAGS) -c -o $@ $<
 $(B)/niblink-gui$(EXE): $(GUISRC) gui/dbgtext.h gui/worker.h gui/hpdir.h gui/hpchar.h gui/objview.h gui/restore.h gui/bstore.h gui/theme.h gui/nkcfg.h $(B)/nl_icon.h $(B)/nk_impl.o $(B)/libniblink.a
 	$(CC) $(CFLAGS) $(LDFLAGS) -Igui -Ithird_party $(SDLFLAGS) -o $@ $(GUISRC) $(B)/nk_impl.o $(B)/libniblink.a $(SDLLIBS) $(GUILIBS)
 
@@ -114,6 +114,7 @@ VERSION     ?= 0.1
 SDL3_STATIC ?=
 APPSDL      = $(if $(wildcard $(SDL3_STATIC)/lib/libSDL3.a),PKG_CONFIG_PATH=$(SDL3_STATIC)/lib/pkgconfig PKG_CONFIG_LIBDIR=$(SDL3_STATIC)/lib/pkgconfig,)
 APP         = $(B)/$(APPNAME).app
+ARCHFLAGS   ?=     # e.g. -arch arm64 -arch x86_64: a universal app (the SDL3 must be one too)
 MACFLAGS    = -mmacosx-version-min=11.0 -Os -ffunction-sections -fdata-sections -flto
 
 $(B)/niblink.icns: icon/mkicon.py | $(B)
@@ -127,7 +128,7 @@ $(B)/niblink.icns: icon/mkicon.py | $(B)
 
 app: $(B)/niblink.icns
 	rm -rf $(B)/app-obj && mkdir -p $(B)/app-obj
-	$(MAKE) B=$(B)/app-obj CFLAGS="$(MACFLAGS)" LDFLAGS="-Wl,-dead_strip,-x,-S" \
+	$(MAKE) B=$(B)/app-obj CFLAGS="$(MACFLAGS) $(ARCHFLAGS)" LDFLAGS="-Wl,-dead_strip,-x,-S" \
 	  SDLFLAGS="$$($(APPSDL) pkg-config --cflags sdl3)" SDLLIBS="$$($(APPSDL) pkg-config --libs sdl3)" \
 	  $(B)/app-obj/niblink-gui
 	rm -rf $(APP) && mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources

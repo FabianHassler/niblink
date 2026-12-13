@@ -1,0 +1,123 @@
+# The download packages. A tag v* builds them and publishes a GitHub release with them; started
+# by hand (Actions > release > Run workflow) it only builds them (see the run's artifacts).
+#   Linux:   niblink-linux-x86_64.tar.gz  (SDL linked statically)
+#   Windows: niblink-windows-x86_64.zip   (SDL3.dll next to the programs)
+#   macOS:   NibLink-macos.zip            (NibLink.app, Apple silicon and Intel, SDL linked statically)
+#   and the NIBLINK libraries for the HP (srv/niblink*.lib)
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+env:
+  SDL_VERSION: 3.4.20
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: 'SDL3, static'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+            libxi-dev libxfixes-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols
+          curl -sSL -o sdl.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz
+          tar xzf sdl.tar.gz
+          cmake -S SDL3-$SDL_VERSION -B sdlb -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel -DCMAKE_INSTALL_PREFIX=$HOME/sdl \
+            -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TESTS=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_AUDIO=OFF -DSDL_CAMERA=OFF \
+            -DSDL_JOYSTICK=OFF -DSDL_HAPTIC=OFF -DSDL_SENSOR=OFF
+          cmake --build sdlb
+          cmake --install sdlb
+      - name: Build
+        run: |
+          cd app
+          export PKG_CONFIG_PATH=$HOME/sdl/lib/pkgconfig
+          make
+          make gui SDLFLAGS="$(pkg-config --cflags sdl3)" SDLLIBS="$(pkg-config --static --libs sdl3)"
+          SDL_VIDEODRIVER=dummy timeout 30 build/niblink-gui --shot s.png && test -s s.png
+      - name: Package
+        run: |
+          mkdir -p pkg/niblink
+          cp app/build/niblink app/build/niblink-gui app/entries.txt README.md LICENSE pkg/niblink/
+          tar -C pkg -czf niblink-linux-x86_64.tar.gz niblink
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: niblink-linux-x86_64.tar.gz
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: make python zip mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-sdl3 mingw-w64-ucrt-x86_64-pkgconf
+      - name: Build
+        run: |
+          cd app && make && make gui
+          cp /ucrt64/bin/SDL3.dll build/
+          cd build && SDL_VIDEODRIVER=dummy timeout 30 ./niblink-gui.exe --shot s.png && test -s s.png
+      - name: Package
+        run: |
+          mkdir -p pkg/niblink
+          cp app/build/niblink.exe app/build/niblink-gui.exe app/build/SDL3.dll app/entries.txt README.md LICENSE pkg/niblink/
+          cd pkg && zip -r ../niblink-windows-x86_64.zip niblink
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: niblink-windows-x86_64.zip
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 'SDL3, static, Apple silicon and Intel'
+        run: |
+          curl -sSL -o sdl.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz
+          tar xzf sdl.tar.gz
+          cmake -S SDL3-$SDL_VERSION -B sdlb -DCMAKE_BUILD_TYPE=MinSizeRel -DCMAKE_INSTALL_PREFIX=$HOME/sdl \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" \
+            "-DCMAKE_C_FLAGS=-ffunction-sections -fdata-sections -D__RESHARPER__" \
+            "-DCMAKE_OBJC_FLAGS=-ffunction-sections -fdata-sections -D__RESHARPER__" \
+            -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_GPU=OFF -DSDL_CAMERA=OFF \
+            -DSDL_JOYSTICK=OFF -DSDL_HAPTIC=OFF -DSDL_HIDAPI=OFF -DSDL_SENSOR=OFF -DSDL_TRAY=OFF -DSDL_VULKAN=OFF \
+            -DSDL_OPENGL=OFF -DSDL_OPENGLES=OFF -DSDL_AUDIO=OFF -DSDL_DIALOG=ON -DSDL_POWER=OFF \
+            -DSDL_OFFSCREEN=OFF -DSDL_DUMMYVIDEO=ON
+          cmake --build sdlb
+          cmake --install sdlb
+      - name: Build
+        run: |
+          cd app
+          make app SDL3_STATIC=$HOME/sdl ARCHFLAGS="-arch arm64 -arch x86_64"
+          lipo -info build/NibLink.app/Contents/MacOS/NibLink
+          SDL_VIDEODRIVER=dummy build/NibLink.app/Contents/MacOS/NibLink --shot s.png && test -s s.png
+      - name: Package
+        run: ditto -c -k --keepParent app/build/NibLink.app NibLink-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: NibLink-macos.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: The release, with the packages and the HP libraries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp srv/niblink.lib srv/niblink.sx.lib srv/niblink.49.lib srv/niblink.gxl.lib dist/
+          gh release create "$GITHUB_REF_NAME" dist/* --title "NibLink $GITHUB_REF_NAME" --generate-notes
