@@ -28,9 +28,20 @@ NibLink is a program for the PC that moves objects, libraries and backups betwee
 | NIBLINK library, HP48SX | 1218 bytes |
 | NIBLINK library, HP49G | 2216 bytes |
 | Where NIBLINK can run | any port, including a covered port (HP48GX ports 2 to 33) |
-| Debugger engine nlDBG | 2638 nibbles (about 1319 bytes), in port 0 only during a debugging session |
+| Debugger engine nlDBG | 2660 nibbles (1330 bytes; HP49G 2674), in port 0 only during a debugging session |
 
 The library sizes do not include the 8-byte header of a transferred library file.
+
+Transfer times for an 8 KB string, whole command, HP49G in Emu48 at authentic speed (the line paced like a real cable), against the HP49G's own XModem server:
+
+| 15360 baud | NibLink | XModem |
+|---|---|---|
+| text, PC to HP | 1.6 s | 6.8 s |
+| text, HP to PC | 2.5 s | 7.5 s |
+| random bytes, PC to HP | 5.8 s | 7.8 s |
+| random bytes, HP to PC | 8.3 s | 7.4 s |
+
+Text compresses about 4 to 1. Random bytes do not compress; from the HP they are a little slower than XModem, because the HP spends the time on trying to compress them.
 <!-- end -->
 
 ## 1. Getting started

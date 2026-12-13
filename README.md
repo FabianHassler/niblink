@@ -1,0 +1,107 @@
+# NibLink
+
+NibLink connects an HP48GX, HP48SX or HP49G to a PC (macOS, Linux, Windows) over a serial cable,
+or to Emu48. It moves objects, libraries and whole backups between the PC and the HP, and it
+debugs machine code and RPL on the HP from the PC.
+
+![NibLink's main window: the PC folder on the left, the HP on the right](docs/img/main.png)
+
+## What it does
+
+- **Transfers** in both directions, compressed where the model allows it: variables, directories,
+  port objects, libraries, the stack, text files (`%%HP:` headers).
+- **Small HP side**: NIBLINK, a library the PC installs and updates by itself. It runs from any
+  port, including the HP48GX's covered ports.
+- **Incremental backups**: a second backup sends only what changed. Restores go item by item,
+  from the backup folder or from a single `.zip`.
+- **Remote debugger** for machine code and RPL: stepping (Into, Next, Out), breakpoints and Run,
+  hooks and Go at full speed on the HP, views of memory and the stacks, ROM entry names.
+- **All three models**: HP48GX, HP48SX and HP49G (ROM 2.10), from one source; every HP48 ROM
+  revision works.
+- **Also**: the stack in a window of its own, previews of objects (also graphics), reordering
+  and renaming on the HP, screen capture, setting the HP's clock.
+
+![The RPL debugger](docs/img/dbg-rpl.png)
+
+## Numbers
+
+| | |
+|---|---|
+| NIBLINK library, HP48GX | 2175 bytes |
+| NIBLINK library, HP48GX light (no compression) | 1278 bytes |
+| NIBLINK library, HP48SX | 1218 bytes |
+| NIBLINK library, HP49G | 2216 bytes |
+| Debugger engine nlDBG | 2660 nibbles, in port 0 only during a debugging session |
+| Line speed | 9600 or 15360 baud |
+
+Transfer times for an 8 KB string, whole command, HP49G in Emu48 at authentic speed (the line paced
+like a real cable), against the HP49G's own XModem server:
+
+| 15360 baud | NibLink | XModem |
+|---|---|---|
+| text, PC to HP | 1.6 s | 6.8 s |
+| text, HP to PC | 2.5 s | 7.5 s |
+| random bytes, PC to HP | 5.8 s | 7.8 s |
+| random bytes, HP to PC | 8.3 s | 7.4 s |
+
+Text compresses about 4 to 1. Random bytes do not compress; from the HP they are a little slower
+than XModem, because the HP spends the time on trying to compress them.
+
+## Getting started
+
+1. Download NibLink for your system from the release page (it carries the NIBLINK libraries;
+   they are also there on their own).
+2. Connect the HP with a serial cable (a USB serial adapter works) and start NibLink.
+3. On the HP, start its server: right-shift, then the right arrow (the Kermit server of an HP48,
+   the XModem server of an HP49G). Click Connect. The first time, NibLink installs NIBLINK in a
+   port you choose; it switches the HP from the server to NIBLINK by itself and keeps NIBLINK up
+   to date.
+
+With Emu48 on macOS or Linux, NibLink makes a virtual cable for it. On Windows, Emu48 is reached
+through a virtual null-modem pair such as com0com. On Linux, your user needs access to the serial
+device (usually the `dialout` group).
+
+The [manual](docs/manual.md) covers everything else; NibLink shows the same text as its help (F1).
+
+## Platforms
+
+- **macOS**: tested with the real HP48GX and with Emu48.
+- **Linux**: builds and runs; tested with the serial line on a pseudo-terminal.
+- **Windows**: builds (MinGW-w64); experimental until it has been tested on Windows.
+
+## Building
+
+The PC program (`app/`): a C99 compiler, make, SDL3 3.4 or later, pkg-config and Python 3.
+
+```
+cd app
+make          # the command line program, build/niblink
+make gui      # the window program, build/niblink-gui
+make app      # macOS: build/NibLink.app
+```
+
+On Windows, MinGW-w64 builds it natively or as a cross compiler
+(`make CC=x86_64-w64-mingw32-gcc SDL3_DIR=...`). The HP side's files are in the repository, so the
+PC program needs no HP tools.
+
+The HP side (`srv/`): the HP Development Tools 3.0.8 (sasm, rplcomp, makerom) on PATH, their
+`SupRomEntr.a`, Python 3 and a POSIX shell.
+
+```
+cd srv
+make SUPROMENTR=/path/to/SupRomEntr.a
+```
+
+It builds the four libraries and the code objects the PC sends; they come out byte for byte as the
+ones in the repository. Appendix B of the manual has the details.
+
+## Credits
+
+HACK by Mika Heiskanen: NibLink's library install and purge code builds on HACK's store and purge
+code. The RPL stepping follows the design of SDB, the System RPL debugger of Jazz by Mika
+Heiskanen. Emu48 was used to test NibLink. SDL3 (zlib license) provides the window, graphics and
+input; Nuklear by Micha Mettke (MIT or public domain) draws the user interface.
+
+## License
+
+MIT, (c) 2026 Fabian Hassler. See [LICENSE](LICENSE).
