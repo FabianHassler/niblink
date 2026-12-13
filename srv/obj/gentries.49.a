@@ -1,0 +1,144 @@
+* gentries (HP49G): unsupported ROM entries of this project, one EQU per line:
+* =NAME EQU #addr <* code/object, = data (RAM, I/O, constant)> <class>  kind
+* class: U both models at one address, G GX only, S SX only, GS both, other address.
+
+* own RAM (not ROM entries): same names in every model's table
+=nlOUT	EQU #802A0 = own	results for the PC (2 x 5): the server's nlBUF+32
+=ACCESSERAM1	EQU #26C37 * 49	ml
+=ACCESSERAM2	EQU #26C3E * 49	ml
+=ACCESSIDn	EQU #26C29 * 49	ml
+=Clean$R0	EQU #26847 * 49	ml
+=FlashFirstRec	EQU #232B1 * 49	ml
+=FlashROMTAB2	EQU #860CC = 49	ram
+=GETTEMP	EQU #039BE * 49	ml
+=GPMEMERR	EQU #065AA * 49	ml
+=GPPushALp	EQU #268EF * 49	ml
+=PORT0TOP	EQU #80716 = 49	ram
+=ROOM	EQU #06806 * 49	ml
+=SAVPTR	EQU #0679B * 49	ml
+=USEROB	EQU #80711 = 49	ram
+=GETPTRLOOP	EQU #05143 * 49	ml
+=MOVEDOWN	EQU #0670C * 49	rpl ptr
+=#0=ITE	EQU #36F15 * 49	rpl ::
+=#1+	EQU #03DEF * 49	pco
+=#1-	EQU #03E0E * 49	pco
+=#1=	EQU #352FE * 49	pco
+=#2+PICK	EQU #34451 * 49	pco
+=#<	EQU #03CE4 * 49	pco
+=#>	EQU #03D83 * 49	pco
+=#MIN	EQU #35511 * 49	pco
+='	EQU #06E97 * 49	pco
+=1GETABND	EQU #364FF * 49	rpl ::
+=1LAMBIND	EQU #36518 * 49	rpl ::
+=2DROP	EQU #03258 * 49	pco
+=3DROP	EQU #341D2 * 49	pco
+=>TCOMP	EQU #052FA * 49	rpl ::
+=?SKIP	EQU #0712A * 49	pco
+=@	EQU #0797B * 49	pco
+=AVMEM	EQU #80E9B = 49	ram
+=AllowIntr	EQU #26767 * 49	ml
+=CARCOMP	EQU #05089 * 49	pco
+=CINRTN	EQU #00212 * 49	ml
+=CONTEXT	EQU #8071B = 49	ram
+=ClrSysFlag	EQU #26044 * 49	pco
+=DEPTH	EQU #0314C * 49	pco
+=DO	EQU #073F7 * 49	pco
+=DOSTOALLF	EQU #3B76C * 49	rpl ::
+=DROP	EQU #03244 * 49	pco
+=DUP	EQU #03188 * 49	pco
+=DUP#0=ITE	EQU #36F51 * 49	rpl ::
+=DUP#0=case	EQU #348F7 * 49	pfx
+=DUP@	EQU #35C2C * 49	rpl ::
+=DUPLEN$	EQU #357E2 * 49	pco
+=DUPTYPERRP?	EQU #35154 * 49	pfx
+=DUPUNROT	EQU #3457F * 49	pco
+=DisableIntr	EQU #26791 * 49	ml
+=ECUSER	EQU #039EF * 49	ml
+=ERRJMP	EQU #04ED1 * 49	pco
+=ERRSET	EQU #04E5E * 49	pco
+=ERRTRAP	EQU #04EB8 * 49	pco
+=EVAL	EQU #06F8E * 49	pco
+=FALSE	EQU #03AC0 * 49	pco
+=FIFTYONE	EQU #33305 * 49	rpl #
+=FNDLOPTR	EQU #08503 * 49	ml
+=GARBAGE	EQU #05F42 * 49	pco
+=GETPTR	EQU #067D2 * 49	ml
+=INDEX@	EQU #07221 * 49	pco
+=INITEN	EQU #8065A = 49	ram
+=IT	EQU #34A22 * 49	pco
+=ITE	EQU #34B3E * 49	pco
+=LOOP	EQU #07334 * 49	pco
+=MEM	EQU #05F61 * 49	pco
+=MOVERRP	EQU #2F24F * 49	rpl ::
+=MOVEUP	EQU #066B9 * 49	ml
+=NOTcase	EQU #34A13 * 49	pco
+=NULL{}	EQU #055E9 * 49	rpl {}
+=ONE	EQU #33111 * 49	rpl #
+=OVER	EQU #032C2 * 49	pco
+=PTRADJUST2	EQU #0686E * 49	ml
+=PopASavptr	EQU #26705 * 49	ml
+=REFERENCED?	EQU #065E5 * 49	pco
+=ROTAND	EQU #35CB8 * 49	rpl ::
+=RSKTOP	EQU #806F3 = 49	ram
+=SAFESKIPOB	EQU #26713 * 49	ml
+=SAVINIT	EQU #03A64 * 49	ml
+=SETNONEXTERR	EQU #262E7 * 49	pco
+=SIXTEEN	EQU #331A7 * 49	rpl #
+=SIXTYFOUR	EQU #33387 * 49	rpl #
+=SKIPOB	EQU #03019 * 49	ml
+=SUB$	EQU #05733 * 49	pco
+=SWAP	EQU #03223 * 49	pco
+=SYNTAXERR	EQU #26134 * 49	pco
+=SetSysFlag	EQU #2614D * 49	pco
+=TBR	EQU #00116 = 49	io
+=TCS	EQU #00112 = 49	io
+=TRAVERSE-	EQU #0841E * 49	ml
+=TRUE	EQU #03A81 * 49	pco
+=XHI	EQU #33625 * 49	rpl #
+=chk_attn	EQU #04988 * 49	ml
+=id>var	EQU #0788E * 49	ml
+=stkdecomp$w	EQU #25F13 * 49	pco
+=xDEG	EQU #3B549 * 49	rpl ::
+=xGRAD	EQU #3B57F * 49	rpl ::
+=xRAD	EQU #3B564 * 49	rpl ::
+=xRCLF	EQU #3B715 * 49	rpl ::
+=xSTR>	EQU #3BBD9 * 49	rpl ::
+=XEQXRCL	EQU #2F2C6 * 49	rpl	its redirect stub (runs FLASHPTR 1 46D)
+=IDCONFERR	EQU #265B2 * 49	pco
+=?ACCPTR>	EQU #25F9F * 49
+=FlashMsg	EQU #25ED4 * 49	rpl ::
+=GETCONFIG	EQU #08157 * 49	pco
+=NOT?SEMI	EQU #34A92 * 49	pco
+=NOTcaseFALSE	EQU #2B2C5 * 49	rpl ::
+=NOTcasedrop	EQU #3494E * 49	pco
+=PUSH#ALOOP	EQU #0357C * 49	ml
+=TOSRRP	EQU #07709 * 49	pco
+=TRAVERSE+	EQU #08400 * 49	ml
+=UNROT	EQU #3422B * 49	pco
+=x<<	EQU #389B9 * 49	rpl ::
+=x>>	EQU #389D4 * 49	rpl ::
+=xATTACH	EQU #3EB64 * 49	rpl ::
+=^XEQXSTO	EQU #0011002 * 49F	FLASHPTR 2 11
+=GPPushT/FLp	EQU #35233 * 49	ml
+=#>$	EQU #25F77 * 49	pco
+=>TAG	EQU #05E81 * 49	rpl ::
+=COERCE	EQU #262F1 * 49	pco
+=GPPushFLoop	EQU #3524F * 49	ml
+=POP#	EQU #06641 * 49	ml
+=Push#TLoop	EQU #036F7 * 49	ml
+=ROMPTAB	EQU #8611D = 49	ram
+=SETPORTNOTAV	EQU #04FF2 * 49	pco
+=^XEQXPURGE	EQU #0012002 * 49F	FLASHPTR 2 12
+=ABND	EQU #07497 * 49	pco
+=PushTLoop	EQU #35240 * 49	ml
+=ROMPTR@	EQU #07E99 * 49	pco
+=CurROMBank2	EQU #860B8 = 49	ram
+=#0=	EQU #03CA6 * 49	pco
+=DropSysObs	EQU #26062 * 49	pco
+=FLUSH	EQU #261CA * 49	pco
+=case	EQU #349F9 * 49	pco
+=AllowPrlcdCl	EQU #2F177 * 49	pco
+=ClrServMode	EQU #2F325 * 49	pco
+=CREATE	EQU #08696 * 49	pco
+=PURGE	EQU #08C27 * 49	rpl ::
+=TEMPTOP	EQU #806EE = 49	ram

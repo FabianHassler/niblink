@@ -1,0 +1,477 @@
+**********************************************************************
+*		nlsend - compress memory and stream it to the PC (NLSEND v1, F3)
+**********************************************************************
+* Sent with P, run with E through NIBLINK; uses the UART as the server set it
+* (rate from the server, display on). The PC patches #ABCDE = start address
+* (not 0) and #9ABCD = n, and reads the stream while E runs; the server's E
+* reply follows the stream.
+* Stream: n (5 nibbles; 0 = not enough free memory), F3 tokens (link/f3.py,
+* MIN=4, v3 offsets, 0 = rep), padded to a byte; 2 nibbles per byte, low first.
+* Parse: greedy, one probe; hash h = (x + (x>>8)) & #FFF of nibbles i..i+3;
+* score (nibbles) = l - 1 - v3len(offcode) - ext(l), rep when >= the new one.
+* Scratch in free memory (no allocation): table 4096 x 5 nibbles at RSKTOP+16,
+* output after it; needs 20480 + n + 128 free nibbles.
+* Sends a byte whenever the UART takes one: a poll per main loop pass and
+* every 4 chunks (64 nibbles) in MatchLen. Interrupts off while it runs.
+*
+* Register use in the main loop
+*   D0 = i   D1 = scratch   P = 3   B = table
+*   D  = remaining nibbles, biased: rem-4 (main phase), rem-1 (tail phase, ST1)
+*   R0 = last offset (0 = none)  R1 = literal run start  R2 = output pointer
+*   R3 = l of the token  R4 = offset code of the token (0 = rep)
+* ST1 = tail phase (rem < 4: no new matches)  ST4 = new match found
+* ST6 = final flush
+**********************************************************************
+	IFNZ	f49
+	INCLUDE	gentries.49.a
+	ELSE
+	INCLUDE	gentries.a
+	ENDIF
+=nsSP	EQU #802B0		send pointer, +5 saved UART (free RAM gap #801F5-#8030D; not
+*				the server's #80280-#802A9)
+	GOSBVL	=SAVPTR
+	P=	0
+	GOSBVL	=DisableIntr
+	D1=(5)	#0010D		save BAU IOC IRC (the server gave the
+	C=DAT1	1		  UART back to the user for E)
+	CSL	W
+	D1=(2)	#10
+	C=DAT1	1
+	CSL	W
+	D1=(2)	#1A
+	C=DAT1	1
+	D0=(5)	(=nsSP)+5
+	DAT0=C	X
+	C=0	A
+	DAT1=C	1		IRC: wire
+	D1=(2)	#10
+	LC(1)	8
+	DAT1=C	1		IOC: SON (the table clearing gives the 5 ms)
+	D0=(5)	#80297		server's rate cell (nlcore nlRATE): 7 or 6
+	A=DAT0	1
+	ABIT=0	0
+	LC(1)	6
+	?A#C	P
+	GOYES	nsrate
+	C=DAT0	1
+nsrate	D1=(2)	#0D
+	DAT1=C	1
+	D1=(5)	=RSKTOP
+	A=DAT1	A
+	A=A+CON	A,16
+	B=A	A		B = table
+	D1=(5)	=AVMEM		free memory / 5
+	A=DAT1	A
+	C=A	A
+	A=A+A	A
+	A=A+A	A
+	A=A+C	A		A = free nibbles
+	LC(5)	#9ABCD		n (patched)
+	D=C	A
+	A=A-C	A
+	GOC	nomem
+	LC(5)	#5080		table + 128 (F3 output <= n + 13)
+	A=A-C	A
+	GONC	memok
+nomem	D=0	A		n = 0: nothing but the header, in the
+	LC(5)	(#802C0)-(#5000)	  RAM gap (free memory may be < 16)
+	B=C	A
+memok	C=0	A
+	LC(4)	#5000
+	C=C+B	A
+	D1=(5)	=nsSP		sendptr = output start
+	DAT1=C	A
+	D1=C
+	C=D	A		header: n
+	DAT1=C	A
+	D1=D1+	5
+	CD1EX
+	R2=C
+	?D=0	A		no room: no table
+	GOYES	nsnotab
+	C=B	A		clear the table
+	D1=C
+	C=0	W
+	A=0	A
+	LA(3)	#4FF		1280 * 16 nibbles
+zerolp	DAT1=C	W
+	D1=D1+	16
+	A=A-1	A
+	GONC	zerolp
+nsnotab	LA(5)	#ABCDE		start (patched)
+	R1=A
+	D0=A
+	A=0	W
+	R0=A
+	CLRST
+	P=	3
+	D=D-CON	A,4		D = n - 4
+	GONC	main
+	GOTO	lend
+
+**********************************************************************
+* Main loop: position i, D0 = i
+**********************************************************************
+main	GOSUB	Poll
+	?ST=1	1		tail: no new match
+	GOYES	nonew
+	A=0	A
+	A=DAT0	WP		A = x
+	C=A	A
+	CSR	A
+	CSR	A
+	C=C+A	X		C = (x + (x>>8)) & #FFF
+	A=C	A
+	A=A+A	A
+	A=A+A	A
+	A=A+C	A
+	A=A+B	A
+	D1=A			D1 = &tab[h]
+	A=DAT1	A		A = cand
+	CD0EX
+	DAT1=C	A		tab[h] = i
+	CD0EX
+	?A=0	A
+	GOYES	nonew
+	D1=A
+	A=DAT0	WP
+	C=DAT1	WP
+	?A#C	WP
+	GOYES	nonew
+	GOSUB	MatchLen
+	GOSUB	Clamp
+	R3=A			R3 = l
+	GOSUB	Off		A = i - cand
+	C=R0
+	?A#C	A
+	GOYES	nn1
+	A=0	A		offset = last: rep code
+nn1	R4=A
+	C=A	A
+	A=R3
+	GOSUB	Score
+	GOC	nonew
+	ST=1	4
+	GONC	rep
+nonew	ST=0	4
+rep	A=R0			rep: D1 = i - last
+	?A=0	A
+	GOYES	decide
+	CD0EX
+	C=C-A	A
+	D1=C
+	C=C+A	A
+	D0=C
+	A=DAT0	P
+	C=DAT1	P
+	?A#C	P
+	GOYES	decide
+	GOSUB	MatchLen
+	GOSUB	Clamp		A = l_r
+	C=A	A
+	C=C-CON	A,4
+	GOC	decide		l_r < MIN
+	C=0	A
+	GOSUB	Score		D1 = l_r
+	GOC	decide
+	?ST=0	4
+	GOYES	takerep
+	C=A	A		both: rep if its score >= the new one's
+	RSTK=C
+	CD1EX
+	RSTK=C
+	A=R3
+	C=R4
+	GOSUB	Score		A = new score
+	C=RSTK
+	D1=C			D1 = l_r
+	C=RSTK
+	?C>=A	A
+	GOYES	takerep
+	GONC	takenew
+decide	?ST=1	4
+	GOYES	takenew
+	D0=D0+	1		literal
+	D=D-1	A
+	GOC	lend
+	GOTO	main
+lend	?ST=1	1
+	GOYES	finish
+	ST=1	1
+	D=D+CON	A,3		D = rem - 1
+	GONC	finish
+	GOTO	main
+takerep	AD1EX
+	R3=A
+	A=0	A
+	R4=A
+	GOTO	emit
+takenew	A=R4
+	?A=0	A
+	GOYES	emit
+	R0=A			last = offset
+emit	GOSUB	Emit
+	C=R3	A		advance by l
+	AD0EX
+	A=A+C	A
+	D0=A
+	R1=A			literal run restarts
+	D=D-C	A
+	GOC	lend
+	GOTO	main
+finish	ST=1	6
+	GOSUB	Emit		last literal run
+	A=R2			pad to a byte
+	D1=A
+	C=0	A
+	DAT1=C	1
+	C=B	A
+	A=A-C	A		output start - B = #5000: even
+	?ABIT=0	0
+	GOYES	nldrain
+	A=R2
+	A=A+1	A
+	R2=A
+nldrain	GOSUB	Poll		send the rest
+	D1=(5)	=nsSP
+	C=DAT1	A
+	A=R2
+	?C<A	A
+	GOYES	nldrain
+nlfw	D1=(5)	=TCS		until the last byte is out
+	A=DAT1	1
+	?ABIT=1	0
+	GOYES	nlfw
+	?ABIT=1	1
+	GOYES	nlfw
+	D1=(5)	(=nsSP)+5	restore IRC IOC BAU
+	C=DAT1	X
+	D1=(5)	#0011A
+	DAT1=C	1
+	CSR	A
+	D1=(2)	#10
+	DAT1=C	1
+	CSR	A
+	D1=(2)	#0D
+	DAT1=C	1
+	P=	0
+	GOSBVL	=AllowIntr
+	GOVLNG	=GETPTRLOOP
+
+**********************************************************************
+* Name:		Poll
+* Exit:		one byte to the UART if it takes one and 2 nibbles wait
+* Uses:		A C D1 CRY
+**********************************************************************
+Poll	D1=(5)	=TCS
+	A=DAT1	1
+	?ABIT=1	0
+	RTNYES			UART full
+	D1=(5)	=nsSP
+	C=DAT1	A
+	A=R2
+	A=A-C	A
+	A=A-CON	A,2
+	RTNC			less than a byte ready
+	CD1EX
+	A=DAT1	B
+	D1=D1+	2
+	CD1EX
+	DAT1=C	A		sendptr += 2
+	D1=(5)	=TBR
+	DAT1=A	B
+	RTN
+
+**********************************************************************
+* Name:		MatchLen
+* Entry:	D0 = p, D1 = q
+* Exit:		A[A] = raw common length (may exceed the input), D0, D1 kept, P = 3
+* Uses:		A C P CRY RSTK(3), Poll every 4 chunks
+**********************************************************************
+MatchLen
+	CD0EX
+	RSTK=C
+	D0=C
+	P=	12
+mllp	A=DAT0	W
+	C=DAT1	W
+	?A#C	W
+	GOYES	mlmis
+	D0=D0+	16
+	D1=D1+	16
+	P=P+1
+	GONC	mllp
+	CD1EX
+	RSTK=C
+	GOSUB	Poll
+	C=RSTK
+	D1=C
+	P=	12
+	GOTO	mllp
+mlmis	P=	0
+mlfnd	?A#C	P
+	GOYES	mldone
+	P=P+1
+	GOTO	mlfnd
+mldone	C=RSTK			C = p
+	AD0EX
+	D0=C			D0 = p
+	A=A-C	A		A = 16 * chunks
+	C=A	A
+	AD1EX
+	A=A-C	A
+	D1=A			D1 = q
+	A=C	A
+	C=0	A
+	C=P	0
+	A=A+C	A
+	P=	3
+	RTN
+
+**********************************************************************
+* Name:		Clamp
+* Entry:	A[A] = l, D = biased remaining, ST1 = phase
+* Exit:		A[A] = min(l, remaining)
+* Uses:		C CRY
+**********************************************************************
+Clamp	C=D	A
+	C=C+CON	A,1
+	?ST=1	1
+	GOYES	cl1
+	C=C+CON	A,3
+cl1	?A<=C	A
+	RTNYES
+	A=C	A
+	RTN
+
+**********************************************************************
+* Name:		Off
+* Entry:	D0 = i, D1 = q
+* Exit:		A[A] = i - q, D0, D1 kept
+* Uses:		A C CRY RSTK(1)
+**********************************************************************
+Off	CD0EX
+	RSTK=C
+	AD1EX
+	D1=A
+	C=C-A	A
+	A=C	A
+	C=RSTK
+	D0=C
+	RTN
+
+**********************************************************************
+* Name:		Score
+* Entry:	A[A] = l, C[A] = offset code (0 = rep)
+* Exit:		A[A] = l - cost - 1, CS if l <= cost; D1 = l
+*		cost = 1 + v3len(code) + (l >= 18 ? v3len(l-18) : 0) nibbles
+* Uses:		A C D1 RSTK(2)
+**********************************************************************
+Score	D1=A
+	RSTK=C
+	C=A	A
+	A=0	A
+	A=A+CON	A,2		match nibble + 1
+	C=C-CON	A,16
+	GOC	sc1
+	C=C-CON	A,2
+	GOC	sc1
+	GOSUB	NLen		length extension
+sc1	C=RSTK
+	GOSUB	NLen		offset code
+	CD1EX
+	D1=C
+	C=C-A	A
+	A=C	A
+	RTN
+
+* NLen: A[A] += v3len(C[A]); C = 0
+NLen	A=A+1	A
+	CSRB.F	A
+	CSRB.F	A
+	CSRB.F	A
+	?C=0	A
+	RTNYES
+	GONC	NLen
+
+**********************************************************************
+* Name:		Emit
+* Entry:	D0 = i, R1 = literal start, R2 = output, R3 = l, R4 = offset
+*		code, ST6 = final (literal run only)
+* Exit:		R2 = output pointer, D0 kept, P = 3
+* Uses:		A C D1 P CRY RSTK(2)
+* Writes: count (+ v3), the literal nibbles, then m = l-3 (+ v3), v3(code).
+**********************************************************************
+Emit	P=	0
+	CD0EX
+	RSTK=C			push i
+	A=R2
+	D1=A			D1 = output
+	A=R1
+	D0=A			D0 = literal start
+	C=C-A	A
+	R2=C			R2 = count while D1 holds the output
+	A=C	A
+	GOSUB	WrLen
+	C=R2
+cplp	C=C-CON	A,16
+	GOC	cplast
+	A=DAT0	W
+	DAT1=A	W
+	D0=D0+	16
+	D1=D1+	16
+	GONC	cplp
+cplast	C=C+CON	A,16
+	?C=0	A
+	GOYES	cpdone
+	C=C-1	A
+	P=C	0
+	A=DAT0	WP
+	DAT1=A	WP
+	P=	0
+	AD1EX
+	A=A+C	A
+	A=A+1	A
+	D1=A
+cpdone	?ST=1	6
+	GOYES	emend
+	A=R3
+	A=A-CON	A,3
+	GOSUB	WrLen
+	A=R4
+	GOSUB	V3
+emend	CD1EX
+	R2=C
+	C=RSTK
+	D0=C
+	P=	3
+	RTN
+
+**********************************************************************
+* Name:		WrLen / V3
+* Entry:	A[A] = v, D1 = output, P = 0
+* Exit:		WrLen: v < 15 as one nibble, else 15 + v3(v-15); V3: v3(v)
+*		D1 advanced
+* Uses:		A C CRY
+**********************************************************************
+WrLen	C=0	A
+	LC(1)	15
+	A=A-C	A
+	GONC	wrl15
+	A=A+C	A
+	C=A	A
+v3w	DAT1=C	1
+	D1=D1+	1
+	RTN
+wrl15	DAT1=C	1
+	D1=D1+	1
+V3	C=A	A
+	ASRB.F	A
+	ASRB.F	A
+	ASRB.F	A
+	?A=0	A
+	GOYES	v3w
+	CBIT=1	3
+	DAT1=C	1
+	D1=D1+	1
+	GOTO	V3

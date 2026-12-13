@@ -1,0 +1,323 @@
+**********************************************************************
+*		nlports - port listing, HP49G (niblink, PC side)
+**********************************************************************
+* Sent with p, run with E (hpcode -m 49; GX and SX: nlports.s). Like
+* nlvars: leaves a string (the table) on level 1, its content size and
+* address in nlOUT / nlOUT+5; the PC reads it with r and drops it. Not
+* enough room: Insufficient Memory (the PC runs a GC and retries).
+* A group per part (its byte = R's port byte): 00 port 0 (PORT0TOP ..
+* PORT0EOS), 01 CE2 and 02 NCE3 (port 1, RAM), 18..1F flash banks 8-15
+* (port 2). A part is mapped at 40000 by the ROM's access entry (P=0,
+* P=1 back) during its walk; its free nibbles are the entry's P=8.
+* ERAM: objects back to back from 40000 up to EOS = 7FFFB - free.
+* Flash: records status (2) length (5, from +2 to the next record)
+* . (1) object; 53 = an object, FF = end of the bank, else deleted.
+* Table:
+*   per part: part (2)  ram (1, 0 = flash)  free (5)  used (5)
+*             start (5, R reads the part at start + offset)
+*             objects, then kind 0 (1)
+*     object: kind (1, 1 = library, 2 = backup, 3 = unknown: walk stops)
+*             address (5)  size (5)
+*             library: number (3)  title n (2) + 2n
+*             backup:  name n (2) + 2n  prolog of its object (5)
+*   part FF (2): end of the parts
+*   attached to HOME: count (3), library number (3) each
+* R0 table, R1 the part's FlashROMTAB2 cell, R2 part, R3 EOS (flash:
+* FFFFF), R4 access (0: port 0), ST1 flash part, B object, D end of
+* the table block.
+**********************************************************************
+	INCLUDE	gentries.49.a
+	GOSBVL	=SAVPTR
+	GOSBVL	=ROOM
+	R3=C				port 0 free
+	LA(5)	1024			block = ROOM - 1024, at least 1024: every
+	C=C-A	A			  unchecked stretch fits, D1 < D at pWl's
+	GOC	pFull			  unsigned test
+	?C>=A	A
+	GOYES	pRoom
+pFull	GOTO	pWf0
+pRoom	GOSBVL	=GETTEMP		D0 = block, C = nibbles
+	AD0EX
+	R0=A
+	D1=A
+	C=C+A	A
+	D=C	A			end of the block
+	LC(5)	=DOCSTR
+	DAT1=C	A
+	D1=D1+	5
+	C=D	A			length: the whole block, so an error
+	C=C-A	A			  before Clean$R0 leaves a valid string
+	C=C-CON	A,5			  in TEMPOB (a GC walks it)
+	DAT1=C	A
+	D1=D1+	5
+	C=0	B			part 00, RAM
+	DAT1=C	B
+	D1=D1+	2
+	LC(1)	1
+	DAT1=C	1
+	D1=D1+	1
+	C=R3
+	DAT1=C	A
+	D1=D1+	5
+	D0=(5)	=PORT0TOP		port 0: from PORT0TOP to its 00000 (no
+	C=DAT0	A			  EOS cell on the 49)
+	B=C	A			start
+	D0=C
+p0Eos	A=DAT0	A
+	?A=0	A
+	GOYES	p0End
+	D0=D0+	5
+	A=DAT0	A
+	CD0EX
+	C=C+A	A
+	D0=C
+	GONC	p0Eos			carry never set
+p0End	AD0EX
+	R3=A				EOS
+	C=B	A
+	A=A-C	A			used
+	DAT1=A	A
+	D1=D1+	5
+	A=0	A
+	R4=A
+	ST=0	1
+	GOSUB	pWalk
+	LC(5)	1			the parts 01, 02, 18..1F
+pPart	R2=C
+	DAT1=C	B
+	D1=D1+	2
+	A=C	A
+	LC(2)	#10
+	?A>=C	B
+	GOYES	pFl
+	ST=0	1			ERAM: ACCESSERAM1 (01) or 2 (02)
+	LC(5)	=ACCESSERAM1
+	A=A-1	B
+	?A=0	B
+	GOYES	pE1
+	C=C+CON	A,7			=ACCESSERAM2
+pE1	R4=C
+	LC(1)	1			RAM
+	DAT1=C	1
+	D1=D1+	1
+	GOSUB	pFree
+	LC(5)	#3FFFB			used = 7FFFB - free - 40000
+	C=C-A	A
+	A=C	A
+	LC(5)	#40000
+	C=C+A	A
+	R3=C				EOS
+	GOTO	pUsed
+pFl	ST=1	1			flash bank n: ACCESSIDn with D0 =
+	A=A-CON	B,16			  FlashROMTAB2+5n
+	C=0	A
+	C=A	B
+	A=C	A
+	A=A+A	A
+	A=A+A	A
+	A=A+C	A
+	LC(5)	=FlashROMTAB2
+	A=A+C	A
+	R1=A
+	LC(5)	=ACCESSIDn
+	R4=C
+	C=0	A			flash: no direct writes
+	DAT1=C	1
+	D1=D1+	1
+	GOSUB	pFree
+	LC(5)	#3FDEC			used = 7FFF6 - free - 4020A
+	C=C-A	A
+	A=C	A
+	C=0	A
+	C=C-1	A
+	R3=C				no EOS: the records end the walk
+pUsed	DAT1=A	A
+	D1=D1+	5
+	LC(5)	#40000
+	B=C	A
+	GOSUB	pWalk
+	C=R2
+	C=C+1	A
+	LA(2)	3
+	?C#A	B
+	GOYES	pNx1
+	LC(2)	#18			after 02: the flash banks
+pNx1	LA(2)	#20
+	?C=A	B
+	GOYES	pAll
+	GOTO	pPart
+pAll
+* attached to HOME: the 13-nibble entries after the count (GX_SETSRRP);
+* no room test: >= 491 nibbles are left here (last pWl test >= 1024, a
+* step <= 533), enough for 2 + 3 + 3 per library up to 162 libraries
+	LC(2)	#FF
+	DAT1=C	B
+	D1=D1+	2
+	D0=(5)	=USEROB
+	C=DAT0	A
+	D0=C
+	D0=D0+	5
+	A=0	A
+	GOSUB	pX3
+	D0=D0+	3
+	B=A	A
+pAt	B=B-1	A
+	GOC	pAtE
+	GOSUB	pX3
+	D0=D0+	13
+	GOTO	pAt
+pAtE	AD1EX
+	GOSBVL	=Clean$R0		string length, shrink
+	A=R0
+	D0=A
+	D0=D0+	5
+	C=DAT0	A
+	C=C-CON	A,5
+	D1=(5)	=nlOUT
+	DAT1=C	A
+	D1=D1+	5
+	A=R0
+	A=A+CON	A,10
+	DAT1=A	A
+	A=R0				push the table: GPPushA checks the room
+	GOVLNG	=GPPushALp		  and GCs with it in OSAVE
+* the part's free nibbles (its P=8) into the table and A
+pFree	P=	8
+	GOSUB	pAcc
+	DAT1=A	A
+	D1=D1+	5
+	RTN
+* copy 3 nibbles (a library number) from D0 to D1
+pX3	A=DAT0	X
+	DAT1=A	X
+	D1=D1+	3
+	RTN
+pWfull	C=R4				table full: the part back first
+	?C=0	A
+	GOYES	pWf0
+	P=	1
+	GOSUB	pAcc
+pWf0	GOVLNG	=GPMEMERR
+* the start B into the table, then the objects from B (flash: the
+* bank's first record) up to R3, mapped by R4
+pWalk	C=B	A
+	DAT1=C	A
+	D1=D1+	5
+	C=R4
+	?C=0	A
+	GOYES	pW0
+	P=	0
+	GOSUB	pAcc
+pW0	A=B	A
+	D0=A
+	?ST=0	1
+	GOYES	pWl
+	GOSBVL	=FlashFirstRec
+	GOC	pWend			no bank header: empty
+pWl	AD1EX				room left, before the EOS test: also once
+	D1=A				  per part (empty ones too), so no unchecked
+	C=D	A			  stretch exceeds ~540 nibbles (D1 < D: block
+	C=C-A	A			  >= 1024, each step < 1024, no wrap)
+	LA(5)	1024
+	?C<A	A
+	GOYES	pWfull
+	A=R3
+	CD0EX
+	D0=C
+	?C>=A	A
+	GOYES	pWend
+	?ST=0	1
+	GOYES	pWob
+	A=DAT0	B			flash record
+	LC(2)	#53
+	?A=C	B
+	GOYES	pWrec
+	A=A+1	B
+	GOC	pWend			FF: the end of the bank
+	D0=D0+	2			deleted: skipped
+	A=DAT0	A
+	CD0EX
+	C=C+A	A
+	D0=C
+	GOTO	pWl
+pWrec	D0=D0+	8
+pWob	A=DAT0	A
+	LC(5)	=DOLIB
+	?A=C	A
+	GOYES	pWlib
+	LC(5)	=DOBAK
+	?A=C	A
+	GOYES	pWbak
+	LC(1)	3			unknown: the walk stops
+	DAT1=C	1
+	D1=D1+	1
+pWend	LC(1)	0
+	DAT1=C	1
+	D1=D1+	1
+	C=R4
+	?C=0	A
+	RTNYES
+	P=	1
+pAcc	C=R1				D0 = the cell (flash), then the access
+	D0=C				  entry with P
+	C=R4
+	RSTK=C
+	RTN
+pWlib	ST=1	0
+	LC(1)	1
+	GOC	pWobj			carry set by ?A=C
+pWbak	ST=0	0
+	LC(1)	2
+pWobj	DAT1=C	1
+	D1=D1+	1
+	AD0EX
+	B=A	A
+	DAT1=A	A			address
+	D1=D1+	5
+	D0=A
+	D0=D0+	5
+	A=DAT0	A
+	A=A+CON	A,5			size
+	DAT1=A	A
+	D1=D1+	5
+	D0=D0+	5
+	?ST=0	0
+	GOYES	pWname
+	C=0	A			library: skip the title to the number
+	C=DAT0	B
+	?C=0	B
+	GOYES	pWl0
+	C=C+C	A
+	C=C+CON	A,2
+	AD0EX
+	A=A+C	A
+	AD0EX
+pWl0	D0=D0+	2
+	GOSUB	pX3
+	A=B	A
+	A=A+CON	A,10
+	D0=A
+pWname	C=0	A			n, then n bytes
+	C=DAT0	B
+pWcp	A=DAT0	B
+	DAT1=A	B
+	D0=D0+	2
+	D1=D1+	2
+	C=C-1	A
+	GONC	pWcp
+	?ST=1	0
+	GOYES	pWnext
+	D0=D0+	2			backup: n name n, then its object
+	A=DAT0	A
+	DAT1=A	A
+	D1=D1+	5
+pWnext	A=B	A			next: B+5+size; flash: the record's
+	A=A+CON	A,5			  B-6 + its length
+	?ST=0	1
+	GOYES	pWn0
+	A=A-CON	A,11
+pWn0	D0=A
+	C=DAT0	A
+	A=A+C	A
+	D0=A
+	GOTO	pWl

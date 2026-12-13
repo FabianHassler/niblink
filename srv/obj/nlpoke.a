@@ -1,0 +1,22 @@
+**********************************************************************
+*		nlpoke - write nibbles to memory (niblink, PC side)
+*		( --> )
+**********************************************************************
+* Sent with P, run with E. Copies the n nibbles appended after this code
+* to the target. The PC patches #ABCDE (target) and #9ABCD (n) and
+* appends the data (the object length includes it).
+**********************************************************************
+	IFNZ	f49
+	INCLUDE	gentries.49.a
+	ENDIF
+	GOSBVL	=SAVPTR
+	A=PC
+	LC(5)	(pkData)-(*)
+	A=A+C	A
+	D0=A				data
+	LC(5)	#ABCDE			target (patched)
+	D1=C
+	LC(5)	#9ABCD			n (patched)
+	GOSBVL	=MOVEDOWN
+	GOVLNG	=GETPTRLOOP
+pkData

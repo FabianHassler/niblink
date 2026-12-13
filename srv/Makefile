@@ -21,7 +21,7 @@ LIBS = $(OUT)/niblink.lib $(OUT)/niblink.sx.lib $(OUT)/niblink.49.lib $(OUT)/nib
 OSRC = $(wildcard obj/*.s obj/*.a) .hpmodels
 LSRC = niblink.s nlcore.a gentries.a gentries.sx.a gentries.49.a .hpmodels
 
-all: $(LIBS)
+all: $(LIBS) $(HEX)
 
 $(OUT)/obj:
 	mkdir -p $@

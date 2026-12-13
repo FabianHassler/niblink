@@ -1,0 +1,57 @@
+* gentries (GX): unsupported ROM entries of this project, one EQU per line:
+* =NAME EQU #addr <* code/object, = data (RAM, I/O, constant)> <class>  kind
+* class: U both models at one address, G GX only, S SX only, GS both, other address.
+
+=Clean$R0	EQU #16677 * U	ml
+=GPPushALp	EQU #307D5 * U	ml
+=FNDLOPTR	EQU #08503 * G	ml
+=DSKTOP	EQU #806F8 = GS	ram
+=PORT0EOS	EQU #80536 = G	ram
+=PORT0TOP	EQU #80716 = GS	ram
+=PORTEOS#	EQU #0AB22 * G	rpl ::
+=USEROB	EQU #80711 = G	ram
+=AVMEM	EQU #807ED = G	ram
+=CONTEXT	EQU #8071B = GS	ram
+=INITEN	EQU #8065A = GS	ram
+=MOVERRP	EQU #21074 * G	rpl ::
+=PTRADJUST2	EQU #0686E * U	ml
+=REFERENCED?	EQU #065E5 * U	pco
+=RSKTOP	EQU #806F3 = G	ram
+=chk_attn	EQU #04988 * U	ml
+=id>var	EQU #0788E * GS	ml
+=IDCONFERR	EQU #11066 * U	pco
+=SAVINIT	EQU #03A64 * G	ml
+=TRAVERSE-	EQU #0841E * U	ml
+=xDEG	EQU #1C399 * U	rpl ::
+=xGRAD	EQU #1C3CF * U	rpl ::
+=xRAD	EQU #1C3B4 * U	rpl ::
+=xRCLF	EQU #1C619 * U	rpl ::
+=xSTR>	EQU #1CB26 * U	rpl ::
+=XEQXPURGE	EQU #217F1 * U	rpl ::
+=XEQXRCL	EQU #21761 * U	rpl ::
+=XEQXSTO	EQU #2150F * GS	rpl ::
+=PutNEXTIRQ	EQU #016E9 * G	ml
+=SAVE_C[A]	EQU #805F0 = GS	ram
+=aRSKTOP	EQU #067BA * U	ml
+=adjkey	EQU #0477E * U	ml
+=GetTimeEnd	EQU #0128D * U	ml	GetTime from A[W] = NEXTIRQ, C[8] = TIMER2 (HACK TIM; both models)
+=ORDER1	EQU #21047 * U	rpl ::
+=TRAVERSE+	EQU #08400 * U	ml
+=SETSRRP	EQU #077B2 * GS	ml	detach from HOME (HACK symbols.s: SX SETSRRP 077E7, GX GX_SETSRRP 077B2; not in entries.tsv)
+
+* own RAM (not ROM entries): same names in every model's table
+=nlOUT	EQU #802A0 = own	results for the PC (2 x 5): the server's nlBUF+32
+=ACCESSTIME	EQU #80058 = GS	ram
+=ADJDISPUP	EQU #02541 * GS	ml
+=GETCONFIG	EQU #08157 * GS	pco
+=LBSTO	EQU #215BF * U	rpl ::
+=ROMPTAB	EQU #809A3 = GS	ram
+=SETNOLIBERR	EQU #11056 * U	pco
+=uart_buffer	EQU #80319 = GS	ram
+=xATTACH	EQU #21448 * U	rpl ::
+=RAMEND	EQU #807E8 = GS	ram
+=XPURGEp	EQU #0940B * GS	rpl ::
+=XPURGEp0	EQU #09456 * GS	rpl ::
+=nlCNT	EQU #802AA = own	nlports: port groups (5), behind nlOUT
+=CTAB_STAT1	EQU #8052F = G	ram
+=RAMSTART	EQU #80000 = GS	ram

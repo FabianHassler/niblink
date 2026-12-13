@@ -1,0 +1,155 @@
+**********************************************************************
+*		nlcopy - copy a port object into another port (niblink, PC side)
+**********************************************************************
+* Sent with p, run with E. GX and SX (hpcode -m sx: no covered ports). The PC patches #ABCDE = source
+* address (port k's window: C0000.. for k >= 2), #9ABCD = n, #8ABCD = k
+* (0..33), #7ABCD = m (1..33, not k) and checks the room (n + 5 free in
+* port m). The copy goes behind port m's end of storage (EOS) in chunks
+* through free memory (RSKTOP+16, AVMEM*5-32 nibbles: one chunk when n
+* fits); each port is uncovered only around its MOVEDOWN (ports 2+ share
+* the window C0000). Then as the core's P: SAFESKIPOB must end at n, else
+* 00000 back at the old EOS and Bad Argument Value; else 00000 behind the
+* copy and EOS moved there. A library is not in use yet: nllib (after
+* nlpurge of the source when it is a move).
+* R0 source  R1 target  R2 left  R3 buffer  R4 buffer size  B m  D k
+**********************************************************************
+	IFNZ	fSX
+	INCLUDE	gentries.sx.a
+	ELSE
+	INCLUDE	gentries.a
+	ENDIF
+	GOSBVL	=SAVPTR
+	LC(5)	#ABCDE			source (patched)
+	R0=C
+	LC(5)	#9ABCD			n (patched)
+	R2=C
+	LC(5)	#8ABCD			k (patched)
+	D=C	A
+	LC(5)	#7ABCD			m (patched)
+	B=C	A
+	D0=(5)	=RSKTOP
+	A=DAT0	A
+	A=A+CON	A,16
+	R3=A
+	D0=(5)	=AVMEM
+	A=DAT0	A
+	C=A	A
+	A=A+A	A
+	A=A+A	A
+	A=A+C	A
+	LC(5)	32
+	A=A-C	A
+	GOC	cpFull
+	?A#0	A
+	GOYES	cpRoom
+cpFull	GOVLNG	=GPMEMERR
+cpRoom	R4=A
+	GOSUB	cpEos
+	R1=A				target = EOS
+cpLoop
+	IFZER	fSX
+	C=D	A
+	GOSUB	cpUnc			source in
+	ENDIF
+	A=R4
+	C=R2
+	?C<=A	A
+	GOYES	cpChk
+	C=A	A			chunk = min(left, buffer)
+cpChk	A=R2
+	A=A-C	A
+	R2=A
+	A=R0
+	D0=A
+	A=R3
+	D1=A
+	GOSBVL	=MOVEDOWN		D0 D1 behind the chunk
+	AD0EX
+	R0=A
+	IFZER	fSX
+	C=D	A
+	GOSUB	cpCov			D1 kept
+	C=B	A
+	GOSUB	cpUnc			target in
+	ENDIF
+	AD1EX
+	C=R3
+	D0=C
+	A=A-C	A			chunk
+	C=R1
+	D1=C
+	C=A	A
+	GOSBVL	=MOVEDOWN
+	AD1EX
+	R1=A
+	C=R2
+	?C=0	A
+	GOYES	cpEnd
+	IFNZ	fSX
+	GONC	cpLoop		= GOTO: carry clear by ?C=0
+	ELSE
+	C=B	A
+	GOSUB	cpCov
+	GOTO	cpLoop
+	ENDIF
+cpEnd	GOSUB	cpEos			target still in
+	D0=A
+	GOSBVL	=SAFESKIPOB		keeps B
+	GOC	cpBad
+	AD0EX
+	C=R1
+	?A#C	A
+	GOYES	cpBad
+	D0=A				00000 behind it, EOS there
+	C=0	A
+	DAT0=C	A
+	GOSUB	cpEos
+	A=R1
+	DAT0=A	A
+	IFZER	fSX
+	C=B	A
+	GOSUB	cpCov
+	ENDIF
+	GOVLNG	=GETPTRLOOP
+cpBad	GOSUB	cpEos			00000 back at the old EOS
+	D0=A
+	C=0	A
+	DAT0=C	A
+	IFZER	fSX
+	C=B	A
+	GOSUB	cpCov
+	ENDIF
+	LC(5)	#203			Bad Argument Value
+	GOVLNG	=GPErrjmpC
+**********************************************************************
+* Name:		cpEos
+* Entry:	B[A] = m
+* Exit:		D0 = the EOS cell of port m, A[A] = the EOS
+* Uses:		A[A] C[A] D0 CRY
+**********************************************************************
+cpEos	A=B	A
+	C=A	A
+	A=A+A	A
+	A=A+A	A
+	A=A+C	A
+	LC(5)	=PORT0EOS
+	A=A+C	A
+	D0=A
+	A=DAT0	A
+	RTN
+	IFZER	fSX
+* cpCov / cpUnc: cover again (P=1) / uncover (P=0) port C.A through the
+* ROM's access dispatcher 708C2 with D0 = 7F040+2(k-2) (the core's
+* nlCov); ports 0, 1: nothing. Exit P=0. Uses A C D0 (D1 B D kept).
+cpCov	P=	1
+cpUnc	C=P	15
+	P=	0
+	C=C-CON	A,2
+	RTNC
+	C=C+C	A
+	LA(5)	#7F040
+	C=C+A	A
+	D0=C
+	P=C	15
+	GOVLNG	#708C2			returns to the caller
+	ENDIF

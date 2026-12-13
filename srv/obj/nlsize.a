@@ -1,0 +1,46 @@
+**********************************************************************
+*		nlsize - address and size of a stack level (niblink, PC side)
+*		( --> )
+**********************************************************************
+* Sent with P, run with E (EVAL pops it: the levels are the user's).
+* Writes the size (SAFESKIPOB: only reads, never jumps into the object)
+* to nlOUT and the address to nlOUT+5 (5 nibbles each); size 0 (and
+* address 0) = no such level or not a valid object. The PC patches #ABCDE = level. Reads the
+* level at run time, so a GC during the P of this code does not matter.
+**********************************************************************
+	IFNZ	fSX
+	INCLUDE	gentries.sx.a
+	ENDIF
+	IFNZ	f49
+	INCLUDE	gentries.49.a
+	ENDIF
+	IFZER	(fSX)+(f49)
+	INCLUDE	gentries.a
+	ENDIF
+	GOSBVL	=SAVPTR			D1 = level 1
+	LC(5)	#ABCDE			level (patched)
+	C=C-1	A
+	GOC	szBad			level 0
+szLev	A=DAT1	A
+	?A=0	A
+	GOYES	szBad			below the stack
+	?C=0	A
+	GOYES	szGot
+	C=C-1	A
+	D1=D1+	5
+	GONC	szLev
+szGot	D0=A
+	B=A	A
+	GOSBVL	=SAFESKIPOB
+	GOC	szBad
+	CD0EX
+	C=C-B	A
+szOut	D1=(5)	=nlOUT
+	DAT1=C	A
+	D1=D1+	5
+	C=B	A
+	DAT1=C	A
+	GOVLNG	=GETPTRLOOP
+szBad	C=0	A			size 0 (address 0)
+	B=C	A
+	GOC	szOut		= GOTO: carry set by every jump to szBad
