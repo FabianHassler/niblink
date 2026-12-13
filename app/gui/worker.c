@@ -6,6 +6,12 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include <limits.h>
+#endif
+#ifdef _WIN32                           /* the POSIX calls used here, as Windows has them */
+static struct tm *localtime_r(const time_t *t, struct tm *tm) { return localtime_s(tm, t) ? NULL : tm; }
+#endif
 
 #define CLOCK_LEAD_MS 0     /* OP_CLOCK: link delay until the HP sets its clock */
 #include "worker.h"
@@ -912,7 +918,7 @@ static int compile_text(void)
     int r;
     if ((r = nl_code(W.hp.wmodel, "nltxt", -1, -1, &code, &nc, W.hp.msg)))
         return r;
-    if (!(o = malloc((size_t)(30 + nc)))) {
+    if (!(o = malloc((size_t)(30 + nc + 1)))) {     /* (+1: nl_num_nibs writes 6) */
         free(code);
         return NL_ENOMEM;
     }
@@ -4767,7 +4773,7 @@ static void run(const wreq_t *q)
         opname("rename");
         if ((r = nl_code(hp->wmodel, "nlren", -1, -1, &code, &nc, hp->msg))) {
             fail("rename", r);
-        } else if (!(o = malloc((size_t)(30 + nc + 2 * (q->ndata + q->idlen))))) {
+        } else if (!(o = malloc((size_t)(35 + nc + 2 * (q->ndata + q->idlen))))) {   /* :: 2 x (' id) code ; +1 */
             free(code);
             fail("rename", NL_ENOMEM);
         } else {

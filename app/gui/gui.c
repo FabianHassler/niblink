@@ -15,6 +15,14 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include <windows.h>
+#include <shellapi.h>
+#endif
+#ifdef _WIN32                           /* the POSIX calls used here, as Windows has them */
+#define realpath(p, r) _fullpath((r), (p), PATH_MAX)
+static struct tm *localtime_r(const time_t *t, struct tm *tm) { return localtime_s(tm, t) ? NULL : tm; }
+#endif
 #include "nkcfg.h"
 #include "worker.h"
 #include "help.h"
@@ -1415,8 +1423,32 @@ static void upload_sel(void)
    $XDG_DATA_HOME/Trash/files or ~/.local/share/Trash/files; a number when the name is taken) */
 static void trash_sel(void)
 {
-    const char *home = getenv("HOME");
     int n = 0, bad = 0, err = 0;
+#ifdef _WIN32
+    for (int i = 0; i < npc; i++) {     /* the Recycle Bin (FOF_ALLOWUNDO), one entry at a time */
+        char src[PATH_MAX + 302];
+        if (!pcmark[i] || !strcmp(pcl[i].name, ".."))
+            continue;
+        int m = snprintf(src, sizeof src - 1, "%s\\%s", pcdir, pcl[i].name);
+        if (m < 0 || m >= (int)sizeof src - 1) {
+            bad++, err = ENAMETOOLONG;
+            continue;
+        }
+        src[m + 1] = 0;                 /* the list ends with two 0 bytes */
+        for (char *c = src; *c; c++)
+            if (*c == '/')
+                *c = '\\';
+        SHFILEOPSTRUCTA op = { 0 };
+        op.wFunc = FO_DELETE;
+        op.pFrom = src;
+        op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI;
+        if (!SHFileOperationA(&op) && !op.fAnyOperationsAborted)
+            n++;
+        else
+            bad++, err = EACCES;
+    }
+#else
+    const char *home = getenv("HOME");
     char tdir[PATH_MAX];
 #ifdef __APPLE__
     snprintf(tdir, sizeof tdir, "%s/.Trash", home ? home : "");
@@ -1446,6 +1478,7 @@ static void trash_sel(void)
             err = errno;
         }
     }
+#endif
     SDL_LockMutex(W.mu);
     if (bad)
         snprintf(W.status, sizeof W.status, "%d moved to the Trash, %d failed: %s", n, bad, strerror(err));
@@ -6192,6 +6225,8 @@ static const char *cfg_dir(void)
 #ifndef _WIN32
     if (hl > 1 && !strncmp(t, h, hl) && t[hl] == '/')
         memmove(t + 1, t + hl, strlen(t + hl) + 1), t[0] = '~';
+#else
+    (void)hl;
 #endif
     return t;
 }

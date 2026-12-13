@@ -11,11 +11,21 @@ B      = build
 # the code objects; NAME.sx.hex / NAME.49.hex only for the models in MODELS
 HEX    = $(filter-out $(foreach m,$(filter-out $(MODELS),sx 49),%.$(m).hex),$(wildcard ../srv/obj/*.hex))
 LIBSRC = libniblink/nl_util.c libniblink/nl_f3.c libniblink/nl_hp.c libniblink/nl_zip.c libniblink/nl_sat.c libniblink/nl_cyc.c libniblink/nl_dbg.c libniblink/nl_sym.c libniblink/nl_kermit.c libniblink/nl_model.c libniblink/nl_port_posix.c
+# Windows (native MinGW, or a MinGW cross compiler in CC): the Win32 serial port, .exe names
+ifneq ($(or $(filter Windows_NT,$(OS)),$(findstring mingw,$(CC))),)
+EXE     = .exe
+LIBSRC := $(patsubst libniblink/nl_port_posix.c,libniblink/nl_port_win.c,$(LIBSRC))
+ifneq ($(findstring mingw,$(CC)),)
+AR      = $(patsubst %gcc,%ar,$(CC))
+endif
+override CFLAGS += -Wno-format-truncation   # (status texts cut on purpose)
+GUILIBS = -lshell32
+endif
 LIBOBJ = $(LIBSRC:libniblink/%.c=$(B)/%.o)
 
-all: $(B)/niblink
+all: $(B)/niblink$(EXE)
 
-gui: $(B)/niblink-gui $(B)/entries.txt
+gui: $(B)/niblink-gui$(EXE) $(B)/entries.txt
 
 # the debugger's names next to the binary (it looks there and one directory up): build/dbg too
 $(B)/entries.txt: entries.txt | $(B)
@@ -59,13 +69,19 @@ $(B)/%.o: libniblink/%.c libniblink/niblink.h | $(B)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 $(B)/libniblink.a: $(LIBOBJ)
-	ar rcs $@ $(LIBOBJ)
+	$(AR) rcs $@ $(LIBOBJ)
 
-$(B)/niblink: cli/niblink.c $(B)/libniblink.a
+$(B)/niblink$(EXE): cli/niblink.c $(B)/libniblink.a
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(B)/libniblink.a
 # GUI: SDL3 + Nuklear (Nuklear and its renderer in one -w unit; headers in third_party/)
+# SDL3 (3.4 or later): pkg-config, or SDL3_DIR = its folder with include/ and lib/ (e.g. the MinGW package)
+ifneq ($(SDL3_DIR),)
+SDLFLAGS = -I$(SDL3_DIR)/include
+SDLLIBS  = -L$(SDL3_DIR)/lib -lSDL3
+else
 SDLFLAGS = $(shell pkg-config --cflags sdl3)
 SDLLIBS  = $(shell pkg-config --libs sdl3)
+endif
 GUISRC   = gui/gui.c gui/dbgtext.c gui/worker.c gui/hpdir.c gui/hpchar.c $(B)/help.c gui/objview.c gui/restore.c gui/bstore.c gui/theme.c
 
 # the in-program help: generated from the manual (its "help:" sections)
@@ -74,8 +90,8 @@ $(B)/help.c: ../docs/manual.md gui/mkhelp.py gui/help.h | $(B)
 
 $(B)/nk_impl.o: gui/nk_impl.c gui/nkcfg.h | $(B)
 	$(CC) -O2 $(filter -m% -f% -O%,$(CFLAGS)) -w -std=c99 -Igui -Ithird_party $(SDLFLAGS) -c -o $@ $<
-$(B)/niblink-gui: $(GUISRC) gui/dbgtext.h gui/worker.h gui/hpdir.h gui/hpchar.h gui/objview.h gui/restore.h gui/bstore.h gui/theme.h gui/nkcfg.h $(B)/nl_icon.h $(B)/nk_impl.o $(B)/libniblink.a
-	$(CC) $(CFLAGS) $(LDFLAGS) -Igui -Ithird_party $(SDLFLAGS) -o $@ $(GUISRC) $(B)/nk_impl.o $(B)/libniblink.a $(SDLLIBS)
+$(B)/niblink-gui$(EXE): $(GUISRC) gui/dbgtext.h gui/worker.h gui/hpdir.h gui/hpchar.h gui/objview.h gui/restore.h gui/bstore.h gui/theme.h gui/nkcfg.h $(B)/nl_icon.h $(B)/nk_impl.o $(B)/libniblink.a
+	$(CC) $(CFLAGS) $(LDFLAGS) -Igui -Ithird_party $(SDLFLAGS) -o $@ $(GUISRC) $(B)/nk_impl.o $(B)/libniblink.a $(SDLLIBS) $(GUILIBS)
 
 # macOS app bundle: SDL3 linked statically from SDL3_STATIC when that exists, else the
 # pkg-config SDL3 (then the app needs it installed). SDL3_STATIC = a slim SDL3 for niblink only

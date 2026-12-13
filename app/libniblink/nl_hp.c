@@ -1766,7 +1766,7 @@ int nl_update(nl_t *hp, const uint8_t *lib, long n, int port, const char **how)
         return r;
     if ((r = code(hp, "nlpurge", -1, -1, &op, &lp)) || (r = code(hp, "nlinst", -1, -1, &oi, &li)))
         goto out;
-    if (!(w = malloc((size_t)(5 + 21 + lp + li + 11 + 5)))) {
+    if (!(w = malloc((size_t)(5 + 21 + lp + li + 11 + 5 + 1)))) {   /* (+1: nl_num_nibs writes 6) */
         r = fail(hp, NL_ENOMEM, "out of memory");
         goto out;
     }

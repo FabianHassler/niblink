@@ -1,5 +1,6 @@
 /* nl_f3.c: F3 nibble LZ (format: link/f3.py). Encoder = link/f3opt.c (optimal-parse DP),
  * decoder = link/f3.py Decoder as a state machine. */
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include "niblink.h"
@@ -21,7 +22,7 @@ static void outc(u8 *o, long *k, long v) { if (v < 15) o[(*k)++] = (u8)v; else {
 
 int nl_f3_encode(const u8 *d, long n, u8 **outp, long *outn, int chain)
 {
-    const long INF = 1L << 60;
+    const long INF = LONG_MAX / 4;      /* (long: 32 bits on Windows) */
     St *L = malloc((size_t)(n + 1) * sizeof(St)), *B = malloc((size_t)(n + 1) * sizeof(St));
     long hsz = 1L << 16, *head = malloc((size_t)hsz * sizeof(long)), *prev = malloc((size_t)(n + 1) * sizeof(long));
     long *tk = malloc((size_t)(3 * n + 6) * sizeof(long)), nt = 0, i;

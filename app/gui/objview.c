@@ -430,7 +430,7 @@ static int dec_array(const unsigned char *n, long len, objview_t *v, sb_t *s, in
             dim[i] = d;
         if (i < 4)
             snprintf(dims + strlen(dims), sizeof dims - strlen(dims), "%s%lu", i ? "x" : "", d);
-        total = d && total > (1L << 40) / (long)d ? (1L << 40) : total * (long)d;
+        total = d && total > (1L << 30) / (long)d ? (1L << 30) : total * (long)d;   /* (long: 32 bits on Windows) */
     }
     setkind(v, "Array %s %s", dims, ep == 0x2933 || ep == 0x2955 || ep == 0x2977 || ep == 0x299D ?
             hp_typename(ep) : "?");

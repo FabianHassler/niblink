@@ -24,9 +24,9 @@ static const char *ptr13[16] = { "D0=A", "D1=A", "AD0EX", "AD1EX", "D0=C", "D1=C
                                  "D0=AS", "D1=AS", "AD0XS", "AD1XS", "D0=CS", "D1=CS", "CD0XS", "CD1XS" };
 static const char *dat[8] = { "DAT0=A", "DAT1=A", "A=DAT0", "A=DAT1", "DAT0=C", "DAT1=C", "C=DAT0", "C=DAT1" };
 
-static unsigned long val(const uint8_t *n, int k)        /* k nibbles, low first */
+static unsigned long long val(const uint8_t *n, int k)   /* k nibbles, low first (up to 16) */
 {
-    unsigned long v = 0;
+    unsigned long long v = 0;
     while (k--)
         v = v << 4 | n[k];
     return v;
@@ -116,7 +116,7 @@ int nl_sat_decode(const uint8_t *n, unsigned long pc, nl_ins_t *in)
         case 0x9: case 0xA: case 0xB: case 0xD: case 0xE: case 0xF: {
             int k = (a & 3) == 1 ? 2 : (a & 3) == 2 ? 4 : 5;
             in->len = 2 + k;
-            TXT("D%d=(%d)\t#%0*lX", a >= 0xD, k, k, val(n + 2, k));
+            TXT("D%d=(%d)\t#%0*llX", a >= 0xD, k, k, val(n + 2, k));
             break;
         }
         }
@@ -127,7 +127,7 @@ int nl_sat_decode(const uint8_t *n, unsigned long pc, nl_ins_t *in)
     case 0x3: {
         int k = (int)a + 1;
         in->len = 2 + k;
-        TXT("LC(%d)\t#%0*lX", k, k, k <= 15 ? val(n + 2, k) : 0);
+        TXT("LC(%d)\t#%0*llX", k, k & 31, k <= 15 ? val(n + 2, k) : 0);   /* (k <= 16) */
         if (k == 16) {
             char h[17];
             for (int i = 0; i < 16; i++)
@@ -187,7 +187,7 @@ int nl_sat_decode(const uint8_t *n, unsigned long pc, nl_ins_t *in)
                     int k = n[4] + 1;
                     in->len = 5 + k;
                     if (k <= 15)
-                        TXT("LA(%d)\t#%0*lX", k, k, val(n + 5, k));
+                        TXT("LA(%d)\t#%0*llX", k, k, val(n + 5, k));
                     else
                         TXT("LA(16)");
                     break;

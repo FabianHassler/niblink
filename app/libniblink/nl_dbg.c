@@ -2894,7 +2894,7 @@ int nl_dbg_start(nl_dbg_t *d, nl_t *hp, const uint8_t *pre, long npre, int rpl)
         if (get(code + k, 0, 5) == 0x02DCC)
             d->elen = (long)get(code + k, 5, 5) + 5;
     if (npre) {                                 /* :: pre nldbgs ; */
-        if (!(obj = malloc((size_t)(n + npre + 10)))) {
+        if (!(obj = malloc((size_t)(n + npre + 10 + 1)))) {   /* (+1: nl_num_nibs writes 6) */
             free(code);
             return err(d, NL_ENOMEM, "out of memory");
         }
