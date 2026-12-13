@@ -16,7 +16,7 @@ jobs:
   linux:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: 'SDL3, static'
         run: |
           sudo apt-get update
@@ -41,7 +41,7 @@ jobs:
           mkdir -p pkg/niblink
           cp app/build/niblink app/build/niblink-gui app/entries.txt README.md LICENSE pkg/niblink/
           tar -C pkg -czf niblink-linux-x86_64.tar.gz niblink
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: linux
           path: niblink-linux-x86_64.tar.gz
@@ -52,7 +52,7 @@ jobs:
       run:
         shell: msys2 {0}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -67,7 +67,7 @@ jobs:
           mkdir -p pkg/niblink
           cp app/build/niblink.exe app/build/niblink-gui.exe app/build/SDL3.dll app/entries.txt README.md LICENSE pkg/niblink/
           cd pkg && zip -r ../niblink-windows-x86_64.zip niblink
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: windows
           path: niblink-windows-x86_64.zip
@@ -75,7 +75,7 @@ jobs:
   macos:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: 'SDL3, static, Apple silicon and Intel'
         run: |
           curl -sSL -o sdl.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz
@@ -98,7 +98,7 @@ jobs:
           SDL_VIDEODRIVER=dummy build/NibLink.app/Contents/MacOS/NibLink --shot s.png && test -s s.png
       - name: Package
         run: ditto -c -k --keepParent app/build/NibLink.app NibLink-macos.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: macos
           path: NibLink-macos.zip
@@ -110,8 +110,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
         with:
           path: dist
           merge-multiple: true

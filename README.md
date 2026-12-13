@@ -66,27 +66,44 @@ A backup reads only what is new or changed: it compares the HP's own CRC of ever
 last backup. An HP48GX with about 100 KB in HOME, at 15360 baud: the first backup took 108 s;
 after one new variable, the next one took 1.6 s.
 
+## Install
+
+Download the package for your system from the
+[release page](https://github.com/FabianHassler/niblink/releases/latest). There is no installer.
+
+- **macOS** (11 or later, Apple silicon and Intel): unpack `NibLink-macos.zip` and move
+  NibLink.app to Applications. The app is not notarized: open it the first time with right-click >
+  Open, then Open in the dialog.
+- **Windows** (64-bit): unpack `niblink-windows-x86_64.zip` anywhere and start `niblink-gui.exe`
+  (`SDL3.dll` and `entries.txt` stay next to it). The program is not signed: if SmartScreen warns,
+  choose More info > Run anyway.
+- **Linux** (x86-64): unpack `niblink-linux-x86_64.tar.gz` and start `niblink/niblink-gui`. Your user
+  needs access to the serial device: add it to the `dialout` group (on some systems `uucp`) and
+  log in again.
+
+`niblink` (`niblink.exe`) next to it is the command-line program. The HP side, the NIBLINK library,
+needs no separate install: NibLink puts it on the HP. The release page has the libraries too
+(`niblink.lib` HP48GX, `niblink.gxl.lib` HP48GX light, `niblink.sx.lib` HP48SX, `niblink.49.lib`
+HP49G), for installing them by hand.
+
 ## Getting started
 
-1. Download NibLink for your system from the release page (it carries the NIBLINK libraries;
-   they are also there on their own).
-2. Connect the HP with a serial cable (a USB serial adapter works) and start NibLink.
-3. On the HP, start its server: right-shift, then the right arrow (the Kermit server of an HP48,
+1. Connect the HP with a serial cable (a USB serial adapter works) and start NibLink.
+2. On the HP, start its server: right-shift, then the right arrow (the Kermit server of an HP48,
    the XModem server of an HP49G). Click Connect. The first time, NibLink installs NIBLINK in a
    port you choose; it switches the HP from the server to NIBLINK by itself and keeps NIBLINK up
    to date.
 
 With Emu48 on macOS or Linux, NibLink makes a virtual cable for it. On Windows, Emu48 is reached
-through a virtual null-modem pair such as com0com. On Linux, your user needs access to the serial
-device (usually the `dialout` group).
+through a virtual null-modem pair such as com0com.
 
 The [manual](docs/manual.md) covers everything else; NibLink shows the same text as its help (F1).
 
 ## Platforms
 
 - **macOS**: tested with the real HP48GX and with Emu48.
-- **Linux**: builds and runs; tested with the serial line on a pseudo-terminal.
-- **Windows**: builds (MinGW-w64); experimental until it has been tested on Windows.
+- **Linux**: builds and runs; the serial line tested on a pseudo-terminal, not yet with an HP.
+- **Windows**: builds and starts (GitHub Actions); not yet tested with an HP or Emu48 on Windows.
 
 ## Building
 
