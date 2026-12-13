@@ -1,0 +1,75 @@
+# Builds the PC program on Linux, Windows and macOS and starts it once (no window: SDL's dummy
+# video driver; the screenshot it saves proves that it ran). The HP side is not built here: its
+# files (srv/*.lib, srv/obj/*.hex) are in the repository.
+name: build
+on: [push, pull_request, workflow_dispatch]
+env:
+  SDL_VERSION: 3.4.20
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: SDL3 (from source: the distribution's is older than 3.4)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+            libxi-dev libxfixes-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols
+          curl -sSL -o sdl.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz
+          tar xzf sdl.tar.gz
+          cmake -S SDL3-$SDL_VERSION -B sdlb -G Ninja -DCMAKE_BUILD_TYPE=Release -DSDL_TESTS=OFF -DSDL_TEST_LIBRARY=OFF
+          cmake --build sdlb
+          sudo cmake --install sdlb
+          sudo ldconfig
+      - name: Build
+        run: cd app && make && make gui
+      - name: Start
+        run: |
+          cd app/build
+          SDL_VIDEODRIVER=dummy timeout 30 ./niblink-gui --shot s.png
+          test -s s.png
+          ./niblink 2>&1 | head -1
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: make python mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-sdl3 mingw-w64-ucrt-x86_64-pkgconf
+      - name: Build
+        run: cd app && make && make gui
+      - name: Start
+        run: |
+          cd app/build
+          cp /ucrt64/bin/SDL3.dll .
+          SDL_VIDEODRIVER=dummy timeout 30 ./niblink-gui.exe --shot s.png
+          test -s s.png
+          ./niblink.exe 2>&1 | head -1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: niblink-windows
+          path: |
+            app/build/niblink.exe
+            app/build/niblink-gui.exe
+            app/build/SDL3.dll
+            app/build/entries.txt
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: SDL3
+        run: brew install sdl3
+      - name: Build
+        run: cd app && make && make gui
+      - name: Start
+        run: |
+          cd app/build
+          SDL_VIDEODRIVER=dummy ./niblink-gui --shot s.png
+          test -s s.png

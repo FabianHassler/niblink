@@ -45,7 +45,7 @@ Nothing is installed on the HP yet. NibLink does that itself at the first connec
 <!-- end -->
 ### Connect the HP
 NibLink talks to an HP48GX, HP48SX or HP49G that runs the NIBLINK library in server mode ([[Models|#MODELS]]).
-Connect the HP to the PC with a serial cable (a USB adapter works). With Emu48, choose Virtual cable (Emu48) as the device, click Copy, set that path as Emu48's wire and turn on its Authentic Calculator Speed.
+Connect the HP to the PC with a serial cable (a USB adapter works). Its device is a /dev/cu.* entry on macOS, /dev/ttyUSB* or /dev/ttyACM* on Linux, and a COM port on Windows. With Emu48 on macOS or Linux, choose Virtual cable (Emu48) as the device, click Copy, set that path as Emu48's wire and turn on its Authentic Calculator Speed. Windows has no virtual cable: install a virtual null-modem pair (for example com0com), give Emu48 one of its COM ports and choose the other one in NibLink.
 The field at the top of the HP pane shows the connection. Click it to set up the link:
 • Device: a single USB adapter is chosen by itself; Custom takes a path you type. You can't change it while connected.
 • Speed: 9600 or 15360. 15360 is faster. A sleeping HP listens at 9600; after waking it, NibLink sets your speed again.
@@ -432,7 +432,7 @@ Every action is in a menu (File, Edit, View, HP, Stack, Backup, Help). The butto
 • Upload: sends the selected PC files to the HP's stack, or into the open port if the HP pane shows one. A file without an HP header is asked about (see Files in [[Settings|#SETTINGS]]).
 • Upload to the stack: sends them to the stack, even if a port is open.
 • Upload to ...: asks where to put the selected PC files (a directory or a port).
-• Move to Trash: moves the selected PC files to the system's Trash. The first click asks "sure?", the second does it.
+• Move to Trash: moves the selected PC files to the system's Trash (the Recycle Bin on Windows), from where they can be restored. The first click asks "sure?", the second does it.
 • Back: the PC folder before.
 • Parent folder: one level up in the PC pane.
 • Go to folder ...: type a PC folder's path.
@@ -674,19 +674,19 @@ make gui      # the window program, build/niblink-gui
 make app      # a macOS application bundle, build/NibLink.app
 ```
 
-You need a C99 compiler and make. The window program also needs SDL3 and pkg-config (Nuklear, the interface library, is part of the sources). `make app` works on macOS only; it uses a slim static SDL3 if one is installed where the Makefile looks, and otherwise the installed SDL3. Python 3 makes the icon and the in-program help (from this manual). The Makefile reads the HP side's files from `../srv`: the libraries `niblink*.lib` and the code objects `obj/*.hex`.
+You need a C99 compiler and make. The window program also needs SDL3, version 3.4 or later, and pkg-config (Nuklear, the interface library, is part of the sources); where pkg-config does not know SDL3, `SDL3_DIR` names its folder (the one with `include` and `lib`). On Linux, a distribution that ships an older SDL3 needs SDL 3.4 built from source. On Windows, build with MinGW-w64, natively or from another system as a cross compiler: `make CC=x86_64-w64-mingw32-gcc SDL3_DIR=...` gives `niblink.exe` and `niblink-gui.exe`; `SDL3.dll` goes next to them. `make app` works on macOS only; it uses a slim static SDL3 if one is installed where the Makefile looks, and otherwise the installed SDL3. Python 3 makes the icon and the in-program help (from this manual). The Makefile reads the HP side's files from `../srv`: the libraries `niblink*.lib` and the code objects `obj/*.hex`.
 
 ### The HP side
-The HP side is built with the HP Development Tools 3.0.8 (rplcomp, sasm and makerom), python3 and a POSIX shell. The build scripts hplib (library), hpcode (code body) and hpobj (code object) ship with the sources. A Makefile for the HP side comes with the release. The models to build are listed in the file `.hpmodels`: the HP48GX, the HP48SX and the HP49G are built in, and the file adds `gxl`, the HP48GX light library.
+The HP side is built with the HP Development Tools 3.0.8 (rplcomp, sasm and makerom, on PATH), their list of supported entries `SupRomEntr.a`, python3 and a POSIX shell. The build scripts hplib (library), hpcode (code body) and hpobj (code object) are in `srv/build`. In `srv`, `make SUPROMENTR=/path/to/SupRomEntr.a` builds everything (`O=folder` writes it there instead). The models to build are listed in the file `.hpmodels`: the HP48GX, the HP48SX and the HP49G are built in, and the file adds `gxl`, the HP48GX light library.
 
 The outputs are in `srv`: `niblink.lib`, `niblink.sx.lib`, `niblink.49.lib` and `niblink.gxl.lib`, the libraries that the PC installs (they are also on the release page), and `srv/obj/*.hex`, the helper objects that the program sends to the HP while it works. The helper objects are built into the program and are not for you to install.
 
 ## Appendix C. Troubleshooting
 ### Emu48
-In the link field, choose Virtual cable (Emu48), click Copy and enter that path as Emu48's wire. Turn on Emu48's Authentic Calculator Speed: without it the emulated HP is much faster than a real one, and the link's timing no longer matches. Start the server in Emu48 as on a real HP, then click Connect.
+In the link field, choose Virtual cable (Emu48), click Copy and enter that path as Emu48's wire. Turn on Emu48's Authentic Calculator Speed: without it the emulated HP is much faster than a real one, and the link's timing no longer matches. Start the server in Emu48 as on a real HP, then click Connect. On Windows the link goes through a virtual null-modem pair (for example com0com): Emu48's wire is one COM port of the pair, NibLink's device the other.
 
 ### Serial cables and USB adapters
-With one USB adapter NibLink chooses the device itself. With several, choose the right one in the link field; Custom takes a path you type. Try 9600 baud if 15360 gives timeouts or CRC errors: some adapters and cables do not keep up, and the HP drops back to 9600 when it sleeps anyway. Make sure no other program (a terminal, another Emu48) has the device open.
+With one USB adapter NibLink chooses the device itself. With several, choose the right one in the link field; Custom takes a path you type. Try 9600 baud if 15360 gives timeouts or CRC errors: some adapters and cables do not keep up, and the HP drops back to 9600 when it sleeps anyway. Make sure no other program (a terminal, another Emu48) has the device open. On Linux your user needs access to the device: add it to the group that owns it (usually `dialout`, on some systems `uucp`) and log in again.
 
 ### The HP does not answer
 A sleeping HP answers within 8 s (orange dot): it only hears the PC when it wakes for a beacon. Click the dot to wake it, or wait. If NIBLINK does not answer at all, NibLink asks you to start the server on the HP (right-shift, then right arrow; an HP49G in ALG mode also needs ENTER) and keeps trying for 3 minutes. The server may also have ended: holding ON, or Quit server, ends it; start NLSRV from the library on the HP. A red dot means the connection was lost; click Reconnect.

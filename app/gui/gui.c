@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
@@ -1452,16 +1453,6 @@ static void trash_sel(void)
     char tdir[PATH_MAX];
 #ifdef __APPLE__
     snprintf(tdir, sizeof tdir, "%s/.Trash", home ? home : "");
-#else
-    const char *xd = getenv("XDG_DATA_HOME");
-    if (xd && xd[0] == '/')
-        snprintf(tdir, sizeof tdir, "%s/Trash", xd);
-    else
-        snprintf(tdir, sizeof tdir, "%s/.local/share/Trash", home ? home : "");
-    mkdir(tdir, 0700);                  /* (best effort; parents of a fresh account may be missing) */
-    snprintf(tdir + strlen(tdir), sizeof tdir - strlen(tdir), "/files");
-    mkdir(tdir, 0700);
-#endif
     for (int i = 0; home && i < npc; i++) {
         char src[PATH_MAX + 300], dst[PATH_MAX + 340];
         struct stat st;
@@ -1478,6 +1469,73 @@ static void trash_sel(void)
             err = errno;
         }
     }
+#else
+    /* the freedesktop trash: files/NAME and info/NAME.trashinfo (the original path, URL-encoded,
+       and the date), so file managers can show and restore it; the info file first (O_EXCL claims
+       the name), removed again when the move fails */
+    const char *xd = getenv("XDG_DATA_HOME");
+    if (xd && xd[0] == '/')
+        snprintf(tdir, sizeof tdir, "%s/Trash", xd);
+    else
+        snprintf(tdir, sizeof tdir, "%s/.local/share/Trash", home ? home : "");
+    char sub[PATH_MAX + 8];
+    mkdir(tdir, 0700);                  /* (best effort; parents of a fresh account may be missing) */
+    snprintf(sub, sizeof sub, "%s/files", tdir);
+    mkdir(sub, 0700);
+    snprintf(sub, sizeof sub, "%s/info", tdir);
+    mkdir(sub, 0700);
+    for (int i = 0; home && i < npc; i++) {
+        char src[PATH_MAX + 300], abs[PATH_MAX], name[300], info[PATH_MAX + 340], dst[PATH_MAX + 340];
+        char enc[3 * PATH_MAX], date[32];
+        struct stat st;
+        int fd = -1;
+        if (!pcmark[i] || !strcmp(pcl[i].name, ".."))
+            continue;
+        snprintf(src, sizeof src, "%s/%s", pcdir, pcl[i].name);
+        if (!realpath(pcdir, abs)) {
+            bad++, err = errno;
+            continue;
+        }
+        char full[PATH_MAX + 302];      /* Path=: the absolute path, URL-encoded (RFC 2396) */
+        snprintf(full, sizeof full, "%s/%s", abs, pcl[i].name);
+        size_t e = 0;
+        for (const unsigned char *c = (const unsigned char *)full; *c && e + 4 < sizeof enc; c++)
+            if ((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || strchr("/-_.~", *c))
+                enc[e++] = (char)*c;
+            else
+                e += (size_t)snprintf(enc + e, sizeof enc - e, "%%%02X", *c);
+        enc[e] = 0;
+        for (int k = 1; k < 1000 && fd < 0; k++) {
+            if (k == 1)
+                snprintf(name, sizeof name, "%s", pcl[i].name);
+            else
+                snprintf(name, sizeof name, "%s %d", pcl[i].name, k);
+            snprintf(dst, sizeof dst, "%s/files/%s", tdir, name);
+            snprintf(info, sizeof info, "%s/info/%s.trashinfo", tdir, name);
+            if (lstat(dst, &st) == 0)
+                continue;
+            fd = open(info, O_WRONLY | O_CREAT | O_EXCL, 0600);
+        }
+        if (fd < 0) {
+            bad++, err = errno;
+            continue;
+        }
+        time_t now = time(NULL);
+        struct tm tm;
+        localtime_r(&now, &tm);
+        strftime(date, sizeof date, "%Y-%m-%dT%H:%M:%S", &tm);
+        char text[3 * PATH_MAX + 100];
+        int tl = snprintf(text, sizeof text, "[Trash Info]\nPath=%s\nDeletionDate=%s\n", enc, date);
+        int ok = write(fd, text, (size_t)tl) == tl;
+        ok = !close(fd) && ok;
+        if (ok && !rename(src, dst))
+            n++;
+        else {
+            bad++, err = errno;
+            unlink(info);
+        }
+    }
+#endif
 #endif
     SDL_LockMutex(W.mu);
     if (bad)
@@ -10921,7 +10979,7 @@ static int test_ops(int k0, Uint32 *cancel_ms)
             kport_auto = atoi(ops[k] + 6);
             continue;
         }
-        /* selection tests: focus:pc|dir|stack, pcmark:NAME, selall, invert, props (results on stderr) */
+        /* selection tests: focus:pc|dir|stack, pcmark:NAME, trash, selall, invert, props (results on stderr) */
         if (!strncmp(ops[k], "focus:", 6)) {
             pcfocus = !strcmp(ops[k] + 6, "pc");
             hpfocus = !strcmp(ops[k] + 6, "stack") ? DR_STACK : DR_DIR;
@@ -10932,6 +10990,11 @@ static int test_ops(int k0, Uint32 *cancel_ms)
             for (int i = 0; i < npc; i++)
                 if (!strcmp(pcl[i].name, ops[k] + 7))
                     pcmark[i] = 1, pcsel = i;
+            continue;
+        }
+        if (!strcmp(ops[k], "trash")) {           /* Move to Trash of the marked PC entries */
+            trash_sel();
+            fprintf(stderr, "trash: %s\n", W.status);
             continue;
         }
         if (!strcmp(ops[k], "pv")) {              /* the preview window (Space) */
