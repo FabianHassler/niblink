@@ -3146,7 +3146,7 @@ static int cl_levels(nl_t *hp, unsigned long *lv, int max, int *n)
  * protection word, then name/value pairs */
 static int cl_frames(nl_t *hp, unsigned long lo, unsigned long hi)
 {
-    uint8_t b[10], v[5];
+    uint8_t b[10], v[6];                         /* (nl_num_nibs writes 6) */
     int r = nl_read(hp, nl_ram(hp, 0x80702), 5, b);
     if (r)
         return r;

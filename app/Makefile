@@ -2,6 +2,10 @@
 CC     ?= cc
 CFLAGS ?= -O2
 override CFLAGS += -std=c99 -Wall -Wextra -Ilibniblink -I$(B)
+# Linux: -std=c99 hides the POSIX parts of libc (ptys, clock_gettime, realpath ...) without this
+ifeq ($(shell uname -s),Linux)
+override CFLAGS += -D_DEFAULT_SOURCE
+endif
 B      = build
 -include local.mk     # own settings (not in git), e.g. SDL3_STATIC = /path/to/slim/sdl3
 # the code objects; NAME.sx.hex / NAME.49.hex only for the models in MODELS

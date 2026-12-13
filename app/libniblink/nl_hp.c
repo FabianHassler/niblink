@@ -2,7 +2,6 @@
  * Timeouts and settle delays tuned on the real HP. */
 #define _POSIX_C_SOURCE 200809L
 #define _DARWIN_C_SOURCE
-#define _DEFAULT_SOURCE
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>

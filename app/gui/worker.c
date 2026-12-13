@@ -2212,7 +2212,7 @@ static void do_restore(const wreq_t *q, long d0)
     if (q->move == 2 && s.home) {       /* ROM RESTORE: HOME replaced, warm start: NLSRV ends */
         snprintf(what, sizeof what, "HOME (RESTORE)");
         setst(0, "restore: HOME with RESTORE ...");
-        uint8_t prg[15];
+        uint8_t prg[16];                /* (nl_num_nibs writes 6) */
         nl_num_nibs(0x02D9D, prg);
         nl_num_nibs(RA(0x21B2F), prg + 5);  /* XEQIORESTORE (xRESTORE's backup branch) */
         nl_num_nibs(0x0312B, prg + 10);
@@ -3106,8 +3106,9 @@ static void do_dbg(const wreq_t *q)
                                   : (d->rpl ? nl_dbg_rpl_next(d) : nl_dbg_over(d));
             break;
         }
-        /* fall through: RPL with breakpoints: Into steps (full speed would pass them), Next until the
-           return stack is back at its depth, Out until it is below */
+        /* RPL with breakpoints: Into steps (full speed would pass them), Next until the return stack
+           is back at its depth, Out until it is below */
+        /* fall through */
     case DBG_RUN: {
         /* Run until a breakpoint. ML: block steps, a hit = PC; at =Loop also the RPL hits (I, the
            object at I: RPL mode then). RPL: object steps (Into), a hit = I or the object at I.
@@ -4813,7 +4814,7 @@ static void run(const wreq_t *q)
         niblink_check(!hp->wlite, 1);
         break;
     case OP_CLOCK: {                /* :: %time xSETTIME # 2A TestSysFlag ITE %dmy %mdy xSETDATE ; */
-        uint8_t o[5 * 7 + 3 * 21];
+        uint8_t o[5 * 8 + 3 * 21 + 1];  /* 8 words, 3 reals (+1: nl_num_nibs writes 6) */
         long n = 0;
         struct timespec ts;
         struct tm tm;

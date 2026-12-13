@@ -785,7 +785,7 @@ long ov_rpl_token(const unsigned char *n, long len, long i, ov_name_fn name, voi
     }
     if (p == 0x02AFC) {                 /* TAG name: its object follows as the next token */
         long k = (long)nn(n, len, i + 5, 2);
-        unsigned char sb[256];
+        unsigned char sb[256] = { 0 };
         char f[800];
         for (long j = 0; j < k; j++)
             sb[j] = (unsigned char)nn(n, len, i + 7 + 2 * j, 2);

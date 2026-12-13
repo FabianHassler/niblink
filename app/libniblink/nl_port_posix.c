@@ -13,6 +13,22 @@
 #include <time.h>
 #include <unistd.h>
 #include "nl_port.h"
+#ifdef __linux__
+#include <linux/serial.h>                 /* TIOCGSERIAL: is a ttyS* real */
+/* termios2 (any rate, e.g. 15360): the kernel's struct; <asm/termbits.h> clashes with <termios.h> */
+struct nl_termios2 {
+    tcflag_t c_iflag, c_oflag, c_cflag, c_lflag;
+    cc_t c_line, c_cc[19];
+    speed_t c_ispeed, c_ospeed;
+};
+#ifndef BOTHER
+#define BOTHER 0010000
+#endif
+#ifndef TCGETS2
+#define TCGETS2 _IOR('T', 0x2A, struct nl_termios2)
+#define TCSETS2 _IOW('T', 0x2B, struct nl_termios2)
+#endif
+#endif
 
 static int sysfail(nl_t *hp, const char *what)
 {
@@ -136,8 +152,16 @@ void nlp_speed(nl_t *hp, int baud)
 #ifdef __APPLE__
     speed_t s = (speed_t)baud;      /* IOSSIOSPEED; a pty refuses it: ignored */
     (void)ioctl(hp->fd, _IOW('T', 2, speed_t), &s);
+#elif defined(__linux__)
+    struct nl_termios2 t;           /* any rate (15360) through termios2 + BOTHER; a pty takes it too */
+    if (baud > 0 && ioctl(hp->fd, TCGETS2, &t) == 0) {
+        t.c_cflag = (t.c_cflag & ~(tcflag_t)CBAUD) | BOTHER;
+        t.c_cflag = (t.c_cflag & ~(tcflag_t)(CBAUD << 16)) | (BOTHER << 16);   /* (input rate too) */
+        t.c_ispeed = t.c_ospeed = (speed_t)baud;
+        (void)ioctl(hp->fd, TCSETS2, &t);
+    }
 #else
-    (void)hp, (void)baud;           /* Linux: 15360 needs termios2 BOTHER (to do with the Linux port) */
+    (void)hp, (void)baud;
 #endif
 }
 
@@ -289,15 +313,28 @@ int nl_port_list(char (*out)[NL_DEVLEN], int max)
 #ifdef __APPLE__
     static const char *pat[] = { "/dev/cu.*" };
 #else
-    static const char *pat[] = { "/dev/ttyUSB*", "/dev/ttyACM*", "/dev/ttyS*" };
+    static const char *pat[] = { "/dev/ttyUSB*", "/dev/ttyACM*", "/dev/ttyAMA*", "/dev/ttyS*" };
 #endif
     int n = 0;
     for (size_t k = 0; k < sizeof pat / sizeof *pat; k++) {
         glob_t g;
         if (glob(pat[k], 0, NULL, &g))
             continue;
-        for (size_t i = 0; i < g.gl_pathc && n < max; i++)
+        for (size_t i = 0; i < g.gl_pathc && n < max; i++) {
+#ifdef __linux__
+            if (!strncmp(g.gl_pathv[i], "/dev/ttyS", 9)) {   /* 32 of them on a PC, mostly no hardware */
+                struct serial_struct ss;
+                int fd = open(g.gl_pathv[i], O_RDWR | O_NOCTTY | O_NONBLOCK), real = 0;
+                if (fd >= 0) {
+                    real = ioctl(fd, TIOCGSERIAL, &ss) == 0 && ss.type != PORT_UNKNOWN;
+                    close(fd);
+                }
+                if (!real)
+                    continue;
+            }
+#endif
             snprintf(out[n++], NL_DEVLEN, "%s", g.gl_pathv[i]);
+        }
         globfree(&g);
     }
     return n;
