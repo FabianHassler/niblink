@@ -34,18 +34,36 @@ debugs machine code and RPL on the HP from the PC.
 | Debugger engine nlDBG | 2660 nibbles, in port 0 only during a debugging session |
 | Line speed | 9600 or 15360 baud |
 
-Transfer times for an 8 KB string, whole command, HP49G in Emu48 at authentic speed (the line paced
-like a real cable), against the HP49G's own XModem server:
+### Speed
+The HP48's own transfers (its Kermit server) run at 9600 baud at most.
+NibLink runs the line at 15360 baud, the top rate of the HP's serial port, and compresses what
+compresses. An 8 KB string, the whole command, on an HP48GX in Emu48 at authentic speed (the
+virtual cable paced like a real one):
 
-| 15360 baud | NibLink | XModem |
+| | 9600 baud | 15360 baud |
+|---|---|---|
+| English text, PC to HP | 5.4 s | 3.3 s |
+| English text, HP to PC | 7.0 s | 4.7 s |
+| random bytes, PC to HP | 9.2 s | 5.8 s |
+| random bytes, HP to PC | 11.4 s | 8.5 s |
+| (8 KB on the bare line) | 8.3 s | 5.2 s |
+
+On an HP49G against its own XModem server, at 15360 baud for both (8 KB, the same conditions):
+
+| | NibLink | XModem |
 |---|---|---|
 | text, PC to HP | 1.6 s | 6.8 s |
 | text, HP to PC | 2.5 s | 7.5 s |
 | random bytes, PC to HP | 5.8 s | 7.8 s |
 | random bytes, HP to PC | 8.3 s | 7.4 s |
 
-Text compresses about 4 to 1. Random bytes do not compress; from the HP they are a little slower
-than XModem, because the HP spends the time on trying to compress them.
+Random bytes do not compress; from the HP they are a little slower than XModem, because the HP
+spends the time on trying to compress them.
+
+### Backups
+A backup reads only what is new or changed: it compares the HP's own CRC of every object with the
+last backup. An HP48GX with about 100 KB in HOME, at 15360 baud: the first backup took 108 s;
+after one new variable, the next one took 1.6 s.
 
 ## Getting started
 
