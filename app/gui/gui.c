@@ -5997,7 +5997,7 @@ static void drag_update(void)
 }
 
 #ifndef NL_VERSION
-#define NL_VERSION "0.1"
+#define NL_VERSION "1.0"
 #endif
 
 /* Help > Keyboard shortcuts: the table (akey) and the keys handled elsewhere */

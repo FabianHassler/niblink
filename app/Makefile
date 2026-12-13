@@ -110,7 +110,7 @@ $(B)/niblink-gui$(EXE): $(GUISRC) gui/dbgtext.h gui/worker.h gui/hpdir.h gui/hpc
 #   cmake --build build-niblink && cmake --install build-niblink
 # (dummy video stays in for the headless tests: 864 bytes)
 APPNAME     ?= NibLink
-VERSION     ?= 0.1
+VERSION     ?= 1.0
 SDL3_STATIC ?=
 APPSDL      = $(if $(wildcard $(SDL3_STATIC)/lib/libSDL3.a),PKG_CONFIG_PATH=$(SDL3_STATIC)/lib/pkgconfig PKG_CONFIG_LIBDIR=$(SDL3_STATIC)/lib/pkgconfig,)
 APP         = $(B)/$(APPNAME).app
