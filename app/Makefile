@@ -6,7 +6,7 @@ B      = build
 -include local.mk     # own settings (not in git), e.g. SDL3_STATIC = /path/to/slim/sdl3
 # the code objects; NAME.sx.hex / NAME.49.hex only for the models in MODELS
 HEX    = $(filter-out $(foreach m,$(filter-out $(MODELS),sx 49),%.$(m).hex),$(wildcard ../srv/obj/*.hex))
-LIBSRC = libniblink/nl_util.c libniblink/nl_f3.c libniblink/nl_hp.c libniblink/nl_zip.c libniblink/nl_kermit.c libniblink/nl_model.c libniblink/nl_port_posix.c
+LIBSRC = libniblink/nl_util.c libniblink/nl_f3.c libniblink/nl_hp.c libniblink/nl_zip.c libniblink/nl_sat.c libniblink/nl_cyc.c libniblink/nl_dbg.c libniblink/nl_sym.c libniblink/nl_kermit.c libniblink/nl_model.c libniblink/nl_port_posix.c
 LIBOBJ = $(LIBSRC:libniblink/%.c=$(B)/%.o)
 
 all: $(B)/niblink

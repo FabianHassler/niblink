@@ -10,11 +10,11 @@ OUT    = $(abspath $(O))
 
 # the code objects per model (source: obj/NAME.MODEL.s|a if there, else obj/NAME.s|a;
 # .a = a machine-language body (hpcode), .s = System RPL (hpobj))
-OBJ_gx = nlcopy nlinst nlkerm nllib nlmodel nlord nlpeek nlpoke nlports nlpurge nlren \
+OBJ_gx = nlcopy nldbgs nlinst nlkerm nllib nlmodel nlord nlpeek nlpoke nlports nlpurge nlren \
          nlsend nlsize nltim nltxt nlvars
-OBJ_sx = nlcopy nlinst nlkerm nllib nlmodel nlord nlpeek nlpoke nlports nlpurge nlren \
+OBJ_sx = nlcopy nldbgs nlinst nlkerm nllib nlmodel nlord nlpeek nlpoke nlports nlpurge nlren \
          nlsize nltim nltxt nlvars
-OBJ_49 = nlinst nlkerm nlord nlpeek nlpoke nlports nlpurge nlren nlsend nlsize nltxt nlvars
+OBJ_49 = nldbgs nlinst nlkerm nlord nlpeek nlpoke nlports nlpurge nlren nlsend nlsize nltxt nlvars
 
 HEX  = $(OBJ_gx:%=$(OUT)/obj/%.hex) $(OBJ_sx:%=$(OUT)/obj/%.sx.hex) $(OBJ_49:%=$(OUT)/obj/%.49.hex)
 LIBS = $(OUT)/niblink.lib $(OUT)/niblink.sx.lib $(OUT)/niblink.49.lib $(OUT)/niblink.gxl.lib
