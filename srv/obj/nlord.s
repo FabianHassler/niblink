@@ -63,8 +63,8 @@ ordBuf	R2=A
 ordExit	GOSUB	ordOn			ON-C on
 	GOVLNG	=GETPTRLOOP
 ordErr	GOSUB	ordOn
-	GOSBVL	=GETPTR
-	GOVLNG	(=SYNTAXERR)+5
+	LC(5)	#106			Invalid Syntax
+	GOVLNG	=GPErrjmpC		GETPTR, then the error (a GOVLNG stub on the 49)
 * A[A] = ->context
 ordCtx	D0=(5)	=CONTEXT
 	A=DAT0	A

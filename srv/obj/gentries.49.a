@@ -3,6 +3,7 @@
 * class: U both models at one address, G GX only, S SX only, GS both, other address.
 
 * own RAM (not ROM entries): same names in every model's table
+=GPErrjmpC	EQU #266DB * 49	ml
 =nlOUT	EQU #802A0 = own	results for the PC (2 x 5): the server's nlBUF+32
 =ACCESSERAM1	EQU #26C37 * 49	ml
 =ACCESSERAM2	EQU #26C3E * 49	ml
@@ -88,7 +89,6 @@
 =SKIPOB	EQU #03019 * 49	ml
 =SUB$	EQU #05733 * 49	pco
 =SWAP	EQU #03223 * 49	pco
-=SYNTAXERR	EQU #26134 * 49	pco
 =SetSysFlag	EQU #2614D * 49	pco
 =TBR	EQU #00116 = 49	io
 =TCS	EQU #00112 = 49	io

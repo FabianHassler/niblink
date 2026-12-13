@@ -212,8 +212,19 @@ pW0	A=B	A
 	D0=A
 	?ST=0	1
 	GOYES	pWl
-	GOSBVL	=FlashFirstRec
-	GOC	pWend			no bank header: empty
+* the bank's first record, as the ROM's FlashFirstRec does it (that entry is no stable one: other
+* code there on ROM 1.18): byte F0 at 40200, or at 60200 when 40200 holds 86, then +10
+	D0=(5)	#40200
+	A=DAT0	B
+	LC(2)	#86
+	?A#C	B
+	GOYES	+
+	D0=(5)	#60200
+	A=DAT0	B
++	LC(2)	#F0
+	?A#C	B
+	GOYES	pWend			no bank header: empty
+	D0=D0+	10
 pWl	AD1EX				room left, before the EOS test: also once
 	D1=A				  per part (empty ones too), so no unchecked
 	C=D	A			  stretch exceeds ~540 nibbles (D1 < D: block
