@@ -1,0 +1,1675 @@
+**********************************************************************
+*		NLCORE - the NibLink server core
+**********************************************************************
+* Interface:	( #rate #mode --> #rate #reason )
+*   rate: BAU code 6/7 (9600/15360), kept by the RPL loop in an unnamed
+*   local: the RAM gap with the rate cell is not safe across RPL
+*   mode: 0 = start, 1 = p again after a GC, 2 = E done, n+3 = E failed
+*         with error n
+*   reason: 0 = Q or ON held, 1 = X (restart through the library),
+*   2 = E: EVAL level 1, 3 = p needs a GC
+* AWAKE: display on (normal stack), UART on with ERBF, SHUTDN woken by
+*   a byte or by TIMER1 (0.5 s), "?" every 16 timer wakes (8 s: the PC
+*   sees the HP is there); nlIDLE timer wakes without a command
+*   (nlSTART after the start, nlIDLE-nlBEACON after a DEEP wake) -> DEEP.
+* DEEP: display and UART off, hourglass on, TIMER1 wakes every 0.5 s;
+*   every nlBEACON wakes: hourglass off, display on, SON, settle, send "?",
+*   listen ~0.17 s; "W" -> "!",
+*   AWAKE. Else UART and display off again.
+* Commands (AWAKE): W wake (! G CRC), R read, P put an object,
+*   p put an object sent compressed (F3, decoded while it arrives),
+*   P the same straight into a port (behind its end of storage),
+*   r read memory compressed (F3, sent while it is encoded),
+*   E eval (reply K or E + error), Q quit, X end + EVAL (update), Z sleep (DEEP now); baud rate:
+*   the PC writes nlRATE (the next reply is at the new rate);
+*   all else is code from the
+*   PC. CRC = hardware CRC #00104 (Kermit, every data read; matches the
+*   PC on a real GX).
+* Never GCs: P allocates with CREATETEMP; no room -> back to RPL (GC).
+* Interrupts off throughout; IOC BAU IRC TIMER1CTRL restored at the end.
+**********************************************************************
+	IFNZ	fSX			SX build (hplib -m sx): no p F3, no r,
+	INCLUDE	gentries.sx.a		  no covered ports; nlBUF in TESTMSG
+	ENDIF
+	IFNZ	f49			HP49G build (-m 49): the GX's RAM gap and
+	INCLUDE	gentries.49.a		  ROMPTAB slots, own port access
+	ENDIF
+*	fLITE (.hpmodels, hplib -m gxl): GX light, the GX without F3 (no r,
+*	p raw as the SX)
+	IFZER	(fSX)+(f49)
+	INCLUDE	gentries.a
+	ENDIF
+nlIDLE	EQU 600			AWAKE: timer wakes without a command (5 min)
+nlSTART	EQU 20			  after the start (10 s)
+nlBEACON EQU 16			wakes per beacon (8 s), DEEP and AWAKE (low nibble)
+nlLISTEN EQU 2			beacon window: TIMER1 nlLISTEN -> F (~0.17 s; 1 was missed once over USB)
+nlSETTLE EQU 1300		polls after SON before the first byte (>5 ms)
+nlBYTETO EQU #10000		polls per received byte (~0.5 s), then drop
+nlQUIET	EQU 1300		DEEP wake: polls of a quiet line before "!" (~10 ms)
+nlBAUD	EQU 6			9600
+nlMODEL	EQU #47+(fSX)*12-(f49)*14+(fLITE)*32	'G' 'S' '9' 'g' (GX light): W's reply says which library
+*	nlBUF (gentries): scratch, GX: in the free RAM gap #801F5-#8030D,
+*	SX: TESTMSG (44 nibbles); no 256-nibble page crossed (D0=(2)):
+nlPAR	EQU 0			  +0  parameters: addr(6) n(6), or n(6)
+*				  +32 free for PC code (nlsize: GX #802A0)
+nlNUM	EQU 12			  +12 a number to send (5)
+nlSAVE	EQU 18			  +18 TIMER1CTRL IRC IOC BAU of the caller (4)
+nlRATE	EQU 23			  +23 BAU code (1): 9600 at start and in DEEP;
+*				      the PC changes it by a write (then E's reply)
+=nlEr	EQU #45			'E'
+nlSLOT	EQU 6			  +6  p: slot start (5)
+nlV3	EQU 24			  +24 p: the PC's CRC (4);
+*				      after a rate write: nlMAGIC (4)
+nlMAGIC	EQU #5AC3		the PC writes rate(1) + this at +23
+=nlRING	EQU #80100		p: receive ring, 256 nibbles (IRAMBUFF end + gap)
+
+	GOSBVL	=POP2#			A = #rate, C = #mode
+	R4=C				mode: in R4 until awOpen
+	GOSBVL	=SAVPTR			keeps A and R4
+	R0=A				rate: in R0 until nlRate
+	ST=0	15			interrupts off
+	D1=(5)	#0010D			BAU IOC IRC TIMER1CTRL -> nlSAVE
+	C=DAT1	1
+	CSL	W
+	D1=(2)	#10
+	C=DAT1	1
+	CSL	W
+	D1=(2)	#1A
+	C=DAT1	1
+	CSL	W
+	A=0	A
+	DAT1=A	1			IRC: no IR
+	D1=(2)	#2E
+	C=DAT1	1
+	D0=(5)	(=nlBUF)+nlSAVE
+	DAT0=C	4
+	A=R4
+	?A#0	A			start: AWAKE for nlSTART timer wakes only
+	GOYES	nlRate			  (the idle counter R3 starts there)
+	LC(5)	(nlIDLE)-(nlSTART)
+	R3=C
+nlRate	D0=(2)	(=nlBUF)+nlV3		a rate the PC wrote (with the magic)
+	A=0	A			  stays, else the loop's rate
+	A=DAT0	4
+	C=0	A
+	LC(4)	nlMAGIC
+	?A=C	A
+	GOYES	nlRnew
+	A=R0
+	D0=(2)	(=nlBUF)+nlRATE
+	DAT0=A	1
+nlRnew	C=0	A
+	D0=(2)	(=nlBUF)+nlV3
+	DAT0=C	4
+	D0=(2)	(=nlBUF)+nlRATE		check it anyway:
+	A=DAT0	1			  (an RCL from a covered port wrote it):
+	ABIT=0	0			  keep 9600 or 15360, else 9600
+	LC(1)	nlBAUD
+	?A=C	P
+	GOYES	nlRok
+	DAT0=C	1
+nlRok	C=DAT0	1
+	D1=(2)	#0D
+	DAT1=C	1
+
+* AWAKE ***************************************************************
+awOpen	GOSUB	nlAnn			display and annunciators on,
+	D1=(5)	#00110
+	LC(1)	#A
+	DAT1=C	1			IOC: SON ERBF
+	D1=(2)	#14
+	A=DAT1	B			drop a pending byte
+	A=R4				mode (DEEP sets R4 = 0)
+	?A=0	A			start or DEEP: R3 = nlIDLE-nlSTART or
+	GOYES	awSleep			  nlBEACON (the beacon count) already
+	GOSUB	nlSettl			reply after RPL: UART just on again
+	GOSUB	awMode
+awIdle0	C=0	A			idle counter
+	R3=C
+awSleep	D1=(5)	#00113
+	DAT1=C	1			clear RER
+	GOSUB	nlSlp
+awRcs	C=0	A			one poll: a byte?
+	C=C+1	A
+	GOSUB	nlRxC
+	GOC	awNoB
+	GOSUB	cmDo			serve it
+	GOTO	awIdle0
+awNoB	GOSUB	nlOn?			ON held: leaves
+	C=R3				a timer wake: count it
+	C=C+1	A
+	R3=C
+	?C#0	P			every 16th wake (8 s, P = 0): beacon
+	GOYES	awIdle?			  "?", the PC sees the HP is there
+	LCASC	'?'
+	GOSUB	nlTx
+	GOTO	awRcs			a byte meanwhile: RBR holds only one
+awIdle?	LC(3)	nlIDLE			C.A < #1000 here: its top nibbles stay 0
+	A=R3
+	?A<C	A
+	GOYES	awSleep
+
+* DEEP ****************************************************************
+dpGo	GOSUB	nlFlush
+	D0=(5)	(=nlBUF)+nlRATE		the beacon is at 9600
+	LC(1)	nlBAUD
+	DAT0=C	1
+	D1=(2)	#0D			D1 = #001xx from nlFlush
+	DAT1=C	1
+dpOff	D1=(2)	#10
+	LC(1)	0
+	DAT1=C	1			IOC: UART off
+	GOSUB	dpDark
+dpCnt0	C=0	A
+	R3=C
+dpSleep	GOSUB	nlSlp
+	GOSUB	nlOn?
+	C=R3
+	C=C+1	A
+	R3=C
+	?C#0	P			every 16th wake (nlBEACON, P = 0)
+	GOYES	dpSleep
+	GOSBVL	=DispOn			beacon: sending needs the display on
+	C=0	B			  (receiving not); hourglass off while it
+	GOSUB	dpAnn			  listens (D0 = #00100 from DispOn)
+	D1=(2)	#10
+	LC(1)	8
+	DAT1=C	1			IOC: SON, polled
+	GOSUB	nlSettl
+	D1=(2)	#14
+	A=DAT1	B			drop a pending byte
+	D1=(2)	#13
+	DAT1=C	1			clear RER
+	LCASC	'?'
+	GOSUB	nlTx
+	GOSUB	nlFlush
+	GOSBVL	=DispOff		listen with the display off
+	D1=(2)	#37			window: TIMER1 = nlLISTEN, ends at F
+	LC(1)	nlLISTEN
+	DAT1=C	1
+dpPoll	C=0	A			one poll: a byte?
+	C=C+1	A
+	GOSUB	nlRxC
+	GOC	dpTick
+	LCASC	'W'
+	?A#C	B
+	GOYES	dpTick
+	GOSBVL	=DispOn			woken: answer, AWAKE (after the
+dpDrn	LC(5)	nlQUIET			  display is on again); first drop
+	GOSUB	nlRxC			  bytes until the line is quiet (also
+	GONC	dpDrn			  the settle): Emu48 keeps the bytes
+	C=0	A			  sent while the UART was off
+	R4=C				mode 0 for awOpen
+	GOSUB	nlBang
+	GOTO	awOpen
+dpTick	D1=(2)	#37			window ends when TIMER1 bit 3 sets
+	C=DAT1	1
+	?CBIT=0	3
+	GOYES	dpPoll
+	GOSUB	nlFlush
+	GOTO	dpOff
+
+**********************************************************************
+* Name:		nlBang
+* Description:
+* W's reply: "!", the model (nlMODEL), the CRC stored at the end of this
+* library (low byte first; 0 when not in ROMPTAB): the PC checks the
+* version. ROMPTAB: count(3), then slots lib(3) id-field address(5)
+* access(5) (GX, HP49G); access <> 0: covered, the bank's entry (P=0
+* uncover, P=1 cover). The size field is 23 nibbles before the id field
+* (title NIBLINK: 5+5+2+14+2 behind the start).
+* Uses:		A B C D D0 D1 P R0 CRY
+* RSTK:		2
+**********************************************************************
+nlBang	LC(4)	(nlMODEL)*256+#21		'!' then the model
+	GOSUB	nlTxC4
+	D0=(5)	=ROMPTAB
+	C=0	A
+	C=DAT0	X
+	D=C	A			slots
+	D0=D0+	3
+	B=0	A			CRC 0 when not there
+	LC(3)	#6BB
+nlBg1	D=D-1	A
+	GOC	nlBg3
+	A=DAT0	X
+	?A=C	X
+	GOYES	nlBg2
+	IFNZ	fSX
+	D0=D0+	8			SX slot: lib(3) address(5)
+	ELSE
+	D0=D0+	16
+	ENDIF
+	GONC	nlBg1
+nlBg2	D0=D0+	3
+	A=DAT0	A
+	IFZER	fSX
+	B=A	A			B = id field
+	D0=D0+	5
+	C=DAT0	A
+	D=C	A			D = access
+	GOSUB	nlBgA			uncover (P=0)
+	A=B	A
+	ENDIF
+	D0=A
+	D0=D0-	16			the size field: 28-5 before the id field
+	D0=D0-	7
+	C=DAT0	A
+	AD0EX
+	A=A+C	A
+	A=A-CON	A,4			its last 4 nibbles: the CRC
+	D0=A
+	C=0	A
+	C=DAT0	4
+	B=C	A
+	IFZER	fSX
+	P=	1			cover again
+	GOSUB	nlBgA
+	P=	0
+	ENDIF
+nlBg3	C=B	A
+	GOTO	nlTxC4
+	IFZER	fSX
+nlBgA	?D=0	A			access: not covered
+	RTNYES
+	C=D	A
+	PC=C
+	ENDIF
+
+* Commands ************************************************************
+**********************************************************************
+* Name:		cmDo
+* Entry:	A[B] = command byte (P = 0)
+* Description:
+* Serves one command and replies; Q, X, E and a GC leave through nlExit
+* (from inside cmDo: C=RSTK first), Z through dpGo. Everything else
+* (depth, stack objects, writes, library install) is code the PC sends
+* with p/P + E.
+* Uses:		A B C D D0 D1 P R0 R1 R2 R3 R4 ST0 ST1 ST2 ST3 ST4 ST5 ST6 ST7 ST8 ST9 ST10 ST11 CRY
+**********************************************************************
+cmDo	LCASC	'W'
+	?A#C	B
+	GOYES	cmR
+	IFNZ	fSX
+	GONC	nlBang		= GOTO: carry clear by ?A#C
+	ELSE
+	GOTO	nlBang
+	ENDIF
+cmR	LC(1)	2			C = 'W' (#57) -> 'R' (#52)
+	?A#C	B
+	IFNZ	(fSX)+(fLITE)
+	GOYES	cmE			SX, GX light: no r (U)
+	ELSE
+	GOYES	cmr
+	ENDIF
+	GOSUB	nlPar			addr n port, checked
+	IFNZ	fLITE
+	GOSUB	nlUnc
+	ENDIF
+	IFZER	(fSX)+(fLITE)
+	GOSUBL	nlUnc
+	ENDIF
+	GOSUB	nlAN			D0 = addr, D = n
+	GOSUB	cmOk
+	GOSUB	nlCrc0
+	GOSUB	nlTxM
+	IFNZ	fSX
+	GOTO	nlTxCrc
+	ENDIF
+	IFNZ	fLITE
+	GOTO	nlCovT
+	ENDIF
+	IFZER	(fSX)+(fLITE)
+	GOLONG	nlCovT
+	ENDIF
+	IFZER	(fSX)+(fLITE)
+cmr	LCASC	'r'
+	?A#C	B
+	GOYES	cmE
+	GOTO	rGo
+	ENDIF
+cmE	LCASC	'E'
+	?A#C	B
+	GOYES	cmQ
+	GOSUB	nlChk0
+	C=RSTK				RPL EVALs, then calls with mode 2/n+3
+	C=0	A
+	LC(1)	2
+	GOTO	nlExit
+cmQ	CLRST				Q: ST0 = 0, X: ST0 = 1; p/P too: a PC program
+*					  starts with ST0-11 clear (HP49G XEQX*: ST3)
+	LCASC	'Q'
+	?A=C	B
+	GOYES	cmQX
+	ST=1	0
+	LC(1)	8			'Q' (#51) -> 'X' (#58)
+	?A#C	B
+	GOYES	cmPP
+cmQX	GOSUB	nlChk0
+	GOSUB	cmOk
+	C=RSTK				leave from inside cmDo
+	C=0	A			reason 0 (Q) or 1 (X)
+	C=ST
+	GOTO	nlExit
+cmZ	LCASC	'Z'			sleep: DEEP at once
+	?A#C	B
+	GOYES	cmU
+	GOSUB	nlChk0
+	GOSUB	cmOk
+	C=RSTK				leave cmDo
+	GOTO	dpGo
+cmU	LC(1)	5			'Z' (#5A) -> 'U' (#55): unknown command
+	GOTO	nlTx
+* P: p into port k >= 1 (frame n 0(3) port, as R): the object goes to the
+* port's end of storage (EOS = @PORT0EOS+5k; a covered port uncovered
+* until the reply), is checked as p, then 00000 behind it and EOS moved
+* there (as the ROM's XSTOpcode). The PC checks k and the room (n+5).
+* ST2 = P.
+cmPP	LC(1)	0			'X' (#58) -> 'P' (#50)
+	?A#C	B
+	GOYES	cmP
+	GOSUB	nlPar			n 0 port, checked
+	ST=1	2
+	IFNZ	fLITE
+	GOSUB	nlUnc
+	ENDIF
+	IFZER	(fSX)+(fLITE)
+	GOSUBL	nlUnc
+	ENDIF
+	GOSUB	cmPeos
+	A=DAT0	A
+	R3=A				output = EOS
+	GOTO	cmPrdy
+cmPsml	GOTO	cmP203			n < 10
+**********************************************************************
+* Name:		awMode
+* Entry:	A[A] = mode (not 0) from RPL (see the interface above)
+* Description:
+* Replies for the command that went to RPL: 1 = p again after the GC,
+* 2 = K, n+3 = E + error n. Called like cmDo.
+* Uses:		A B C D D0 D1 P R0 R1 R2 R3 R4 ST0 ST1 ST2 ST3 ST4 ST5 ST6 ST7 ST8 ST9 ST10 ST11 CRY
+**********************************************************************
+awMode	ST=1	0			p after the GC: no second GC
+	A=A-1	A
+	?A=0	A
+	GOYES	cmP0			mode 1: p again
+	A=A-1	A
+	?A=0	A
+	GOYES	cmOk			mode 2: E done
+	A=A-1	A
+	C=A	A			E failed: E + error number
+cmErr	GOTO	nlRepNC
+cmOk	LCASC	'K'
+	GOTO	nlTx
+cmP	LCASC	'p'
+	?A#C	B
+	GOYES	cmZ
+	C=0	A
+	LC(1)	3			size n
+	GOSUB	nlParN
+	ST=0	0
+cmP0	ST=0	2			p: into TEMPOB
+	GOSUB	nlN			TEMPOB slot of n nibbles (no GC)
+	A=C	A
+	A=A-CON	A,10			n < 10: no HXS fits as filler (PC
+	GOC	cmPsml			  sends those wrapped in a program)
+	GOSBVL	=CREATETEMP		D0 = its start
+	GOC	cmPg1			  (CS: through the GOC below)
+	AD0EX
+	R3=A
+	GOSUB	cmPfil			valid at once: every GC walks it
+	D1=(5)	=AVMEM		room left >= 8 levels? the pointer (1),
+	C=DAT1	A			  the exit's Push2#aLoop (2) and NLSRV's
+	C=C-CON	A,8			  loop (DUP ONE, ::) must not hit an
+cmPg1	GOC	cmPgc			  uncaught Insufficient Memory; no: GC
+cmPrdy	GOSUB	cmOk			ready: the PC sends the F3 tokens
+	GOTO	cmPz
+**********************************************************************
+* Name:		cmPeos
+* Description:
+* Finds the end-of-storage cell of the frame's port. HP49G: walks the
+* mapped ERAM module to its 00000 and keeps the EOS in nlBUF+6.
+* Exit:		D0 = the EOS cell
+* Uses:		A C D0 CRY
+**********************************************************************
+	IFNZ	f49
+* 49: no EOS cell; the mapped ERAM module (40000) is walked to its
+* 00000, the EOS goes into nlBUF+6 (P's unused 0 field).
+cmPeos	D0=(5)	#40000
+cmPe1	A=DAT0	A
+	?A=0	A
+	GOYES	cmPe2
+	D0=D0+	5
+	A=DAT0	A
+	CD0EX
+	C=C+A	A
+	D0=C
+	GONC	cmPe1			carry never set
+cmPe2	AD0EX
+	D0=(5)	(=nlBUF)+6
+	DAT0=A	A
+	RTN
+	ELSE
+cmPeos	D0=(5)	(=nlBUF)+nlNUM
+	A=0	A
+	A=DAT0	B
+	C=A	A
+	A=A+A	A
+	A=A+A	A
+	A=A+C	A
+	LC(5)	=PORT0EOS
+	A=A+C	A
+	D0=A
+	RTN
+	ENDIF
+**********************************************************************
+* Name:		cmPfil
+* Entry:	R3 = slot start, nlBUF+0 = n, ST2 (0 = p, 1 = P)
+* Description:
+* p: the slot becomes a valid HXS of n nibbles (GARBAGECOL walks every
+* TEMPOB slot with SKIPOB, garbage too). P: 00000 back at the EOS, the
+* port covered again.
+* Uses:		A C D0 D1 P CRY
+**********************************************************************
+cmPfil	A=R3
+	D0=A
+	?ST=0	2
+	GOYES	cmPf1
+	C=0	A
+	DAT0=C	A
+	IFNZ	fSX
+	RTN
+	ENDIF
+	IFNZ	fLITE
+	GOTO	nlCov
+	ENDIF
+	IFZER	(fSX)+(fLITE)
+	GOLONG	nlCov
+	ENDIF
+cmPf1	LC(5)	#02A4E
+	DAT0=C	A
+	D0=D0+	5
+	D1=(5)	=nlBUF
+	C=DAT1	A
+	C=C-CON	A,5
+	DAT0=C	A
+	RTN
+cmPgc	?ST=1	0
+	GOYES	cmNoMem
+	C=RSTK				RPL GCs, then calls with mode 1
+	C=0	A
+	LC(1)	3
+	GOTO	nlExit
+cmNoMem	C=0	A
+	LC(1)	1			Insufficient Memory
+	GOTO	cmErr
+cmPbad	GOSUB	cmPfil
+cmP203	LC(5)	#203			Bad Argument Value: size wrong, or n < 10
+	GOTO	cmErr
+cmPchk	A=R3				SAFESKIPOB must end at n: else not
+	D0=A				  pushed
+	GOSBVL	=SAFESKIPOB		  only reads, ends at the latest at FFFFF
+	GOC	cmPbad
+	CD0EX
+	A=R3
+	C=C-A	A			C = the size
+	A=C	A
+	GOSUB	nlN			C = n (= the size below)
+	?A#C	A
+	GOYES	cmPbad
+	A=R3
+	?ST=1	2
+	GOYES	cmPst
+	GOSUB	nlPush			p: push it
+	GOTO	cmOk
+cmPst	A=A+C	A			P: 00000 behind it, EOS there,
+	D0=A				  the port covered again
+	C=0	A
+	DAT0=C	A
+	B=A	A
+	GOSUB	cmPeos
+	A=B	A
+	DAT0=A	A
+	IFZER	fSX
+	GOSUB	nlCov
+	ENDIF
+	GOTO	cmOk
+**********************************************************************
+* Name:		nlN
+* Exit:		C[A] = nlBUF+0 (n of p/P, addr of R/r), D0 = nlBUF
+* Uses:		C[A] D0
+**********************************************************************
+nlN	D0=(5)	=nlBUF
+	C=DAT0	A
+	RTN
+**********************************************************************
+* Name:		nlAN
+* Exit:		D0 = A[A] = addr (nlBUF+0), D[A] = C[A] = n (nlBUF+6)
+* Uses:		A[A] C[A] D[A] D0 CRY
+* RSTK:		1
+**********************************************************************
+nlAN	GOSUB	nlN
+	A=C	A
+	D0=D0+	6
+	C=DAT0	A
+	D=C	A
+	D0=A
+	RTN
+**********************************************************************
+* Name:		nlPush
+* Entry:	A[A] = object pointer
+* Description:
+* Pushes it on the data stack as kept in the SAVPTR copies (GETPTR loads
+* them, PUSH# works from them too). Only for p, after its AVMEM test.
+* Uses:		C D1 CRY
+**********************************************************************
+nlPush	D1=(5)	=AVMEM
+	C=DAT1	A
+	C=C-1	A			room: p tested AVMEM >= 8
+	DAT1=C	A
+	D1=(4)	=DSKTOP
+	C=DAT1	A
+	C=C-CON	A,5
+	DAT1=C	A
+	D1=C
+	DAT1=A	A
+	RTN
+
+* Frame helpers *******************************************************
+* Frame helpers called by a command (one RSTK level) bail out on a
+* timeout or a wrong CRC: they drop its return and reply C.
+**********************************************************************
+* Name:		nlPar / nlParN
+* Entry:	nlParN: C[A] = number of bytes
+* Description:
+* Receives addr(3 bytes) n(3 bytes) port(1 byte) (nlPar) or C[A] bytes
+* (nlParN) into nlBUF, then checks the CRC (nlCk). Bails out on error.
+* Exit:		D0 = nlBUF + 2 * bytes
+* Uses:		A[B] B[A] C[A] D[A] D0 D1 R0 CRY
+* RSTK:		2 (nlRx in nlBail: 2 more)
+**********************************************************************
+nlPar	C=0	A
+	LC(1)	7
+nlParN	D=C	A
+	GOSUB	nlN			D0 = nlBUF (its read comes before the CRC reset)
+	GOSUB	nlCrc0
+nlPa1	GOSUB	nlRx
+	GOC	nlBail
+	DAT0=A	B
+	A=DAT0	B			read back: the CRC takes it
+	D0=D0+	2
+	D=D-1	A
+	?D#0	A
+	GOYES	nlPa1
+	GONC	nlCk
+**********************************************************************
+* Name:		nlChk0 / nlCk
+* Description:
+* nlChk0: frame without parameters: CRC = 0, then nlCk. nlCk: receives
+* the PC's CRC (2 bytes, low first) and compares it with the CRC register.
+* Exit:		carry clear = equal; else bails out (drains, replies C)
+* Uses:		A[B] B[A] C[A] D[A] D1 R0 CRY
+* RSTK:		2
+**********************************************************************
+nlChk0	GOSUB	nlCrc0
+nlCk	GOSUB	nlCrcR
+	D=C	A
+	GOSUB	nlCk1			low byte
+	GOC	nlBail
+	DSR	A
+	DSR	A
+	GOSUB	nlCk1			high byte
+	RTNNC
+nlBail	C=RSTK				drop the command's return
+nlBDrn	GOSUB	nlRx			drain until ~0.5 s quiet (a rest of
+	GONC	nlBDrn			  the frame is no command)
+	LCASC	'C'			CRC wrong or timeout: PC resends
+	GOTO	nlTx
+**********************************************************************
+* Name:		nlCk1
+* Entry:	D[B] = expected byte
+* Exit:		CS: timeout or different, A[B] = the received byte
+* Uses:		A[B] B[A] C[A] D1 CRY
+* RSTK:		1
+**********************************************************************
+nlCk1	GOSUB	nlRx
+	RTNC
+	C=D	A
+	?A#C	B
+	RTNYES
+	RTN
+**********************************************************************
+* Name:		nlCrc0
+* Description:
+* Clears the CRC register; later data reads build the CRC afresh.
+* Exit:		C[A] = 0
+* Uses:		C[A] D1
+**********************************************************************
+nlCrc0	D1=(5)	#00104
+	C=0	A
+	DAT1=C	4
+	RTN
+**********************************************************************
+* Name:		nlCrcN
+* Entry:	D0 = start, C[A] = number of nibbles
+* Description:
+* Reads them (16 at a time): the CRC register takes them.
+* Exit:		D0 = end
+* Uses:		A[W] C[A] D0 CRY
+**********************************************************************
+nlCrcN	C=C-CON	A,16
+	GOC	nlCN2
+	A=DAT0	W
+	D0=D0+	16
+	GONC	nlCrcN
+nlCN2	C=C+CON	A,16
+nlCN3	C=C-1	A
+	RTNC
+	A=DAT0	1
+	D0=D0+	1
+	GONC	nlCN3			= GOTO: carry clear by D0=D0+
+**********************************************************************
+* Name:		nlRx / nlRxC
+* Entry:	nlRxC: C[A] = number of polls (nlRx: nlBYTETO, ~0.5 s)
+* Description:
+* Waits for a received byte, polling the UART (RBR).
+* Exit:		A[B] = byte, CC; CS = timeout
+* Uses:		A[B] B[A] C[A] D1 CRY
+**********************************************************************
+nlRx	LC(5)	nlBYTETO
+nlRxC	D1=(5)	#00111
+	B=C	A
+nlRx1	B=B-1	A
+	RTNC
+	A=DAT1	1
+	?ABIT=0	0
+	GOYES	nlRx1
+	D1=(2)	#14
+	A=DAT1	B
+	RTNCC
+**********************************************************************
+* Name:		nlRepN
+* Entry:	C[A] = number
+* Description:
+* Sends E, then the number (5 nibbles, via nlNUM); the CRC starts with
+* the number and stays open (nlTxCrc sends it).
+* Uses:		A B C D D0 D1 CRY
+* RSTK:		1
+**********************************************************************
+nlRepN	D0=(5)	(=nlBUF)+nlNUM
+	DAT0=C	A
+	LC(2)	=nlEr
+	GOSUB	nlTx
+	GOSUB	nlCrc0			C = 0
+	LC(1)	5
+	D=C	A
+**********************************************************************
+* Name:		nlTxM
+* Entry:	D0 = start, D[A] = number of nibbles
+* Description:
+* Sends them, 2 per byte, low first; an odd last nibble alone in a byte.
+* The reads build the CRC.
+* Exit:		D[A] = -1
+* Uses:		A[A] B[A] C[B] D[A] D0 D1 CRY
+* RSTK:		1
+**********************************************************************
+nlTxM	D=D-1	A
+	RTNC
+	?D=0	A
+	GOYES	nlTxM1
+	D=D-1	A
+	C=DAT0	B
+	D0=D0+	2
+	GOSUB	nlTx
+	GOTO	nlTxM
+nlTxM1	C=0	B
+	C=DAT0	1
+	GOC	nlTx			= GOTO: carry set by ?D=0 A
+**********************************************************************
+* Name:		nlCrcR
+* Exit:		C[A] = the CRC register (4 nibbles, the 5th = 0), R0 = C
+* Uses:		C[A] D1 R0
+**********************************************************************
+nlCrcR	D1=(5)	#00104
+	C=0	A
+	C=DAT1	4
+	R0=C
+	RTN
+* nlRepNC: reply E + number C[A] + CRC.
+nlRepNC	GOSUB	nlRepN
+* nlTxCrc: send the CRC register, low byte first. nlTxC4: C[A]'s low 4
+* nibbles, low byte first (nlTx keeps C).
+nlTxCrc	GOSUB	nlCrcR
+nlTxC4	GOSUB	nlTx
+	CSR	A
+	CSR	A
+**********************************************************************
+* Name:		nlTx
+* Entry:	C[B] = byte
+* Description:
+* Sends it; waits while TBF, at most #40000 polls (Emu48 empties it only
+* when its threads run). Keeps C.
+* Uses:		A B D1 CRY
+**********************************************************************
+nlTx	D1=(5)	#00112
+	LA(5)	#40000
+	B=A	A
+nlTx1	B=B-1	A
+	GOC	nlTx2
+	A=DAT1	1
+	?ABIT=1	0
+	GOYES	nlTx1
+nlTx2	D1=(2)	#16
+	DAT1=C	B
+	RTN
+* dpDark: display off, only the hourglass on (AON #80 + busy #10; the
+* other bits off). dpAnn: C.B to #0010B/#0010C, D0 = #001xx. Uses C, D0.
+dpDark	GOSBVL	=DispOff		D0 = #00100
+	LC(2)	#90
+dpAnn	D0=(2)	#0B
+	DAT0=C	B
+	RTN
+**********************************************************************
+* Name:		nlSettl
+* Description:
+* Waits before sending after SON or display on: the first ms send
+* garbage (real GX).
+* Exit:		C[A] = -1, CS
+* Uses:		C[A] CRY
+**********************************************************************
+nlSettl	LC(5)	nlSETTLE
+nlSt1	C=C-1	A
+	GONC	nlSt1
+	RTN
+**********************************************************************
+* Name:		nlSlp
+* Entry:	D1 = #001xx
+* Description:
+* WKE again (#0012E; each wake clears it), TIMER1 = 7 (wake in 0.5 s),
+* SHUTDN.
+* Exit:		D1 = #00137; clobbers C[0]
+**********************************************************************
+nlSlp	D1=(2)	#2E
+	LC(1)	4
+	DAT1=C	1
+	D1=(2)	#37
+	LC(1)	7
+	DAT1=C	1
+	SHUTDN
+	RTN
+**********************************************************************
+* Name:		nlFlush
+* Description:
+* Waits until the last byte has left (TBF and TBZ clear), at most #4000 polls.
+* Exit:		D1 = #00112
+* Uses:		A B D1 CRY
+**********************************************************************
+nlFlush	D1=(5)	#00112
+	LA(5)	#04000
+	B=A	A
+nlFl1	B=B-1	A
+	RTNC
+	A=DAT1	1
+	?ABIT=1	0
+	GOYES	nlFl1
+	?ABIT=1	1
+	GOYES	nlFl1
+	RTN
+* nlAnn: display and annunciators on, the ROM's annunciators back (no hourglass).
+	IFNZ	f49
+nlAnn	D0=(5)	=BITOFFSET	AllOn (no stable entry on the 49): display on
+	C=DAT0	1
+	CBIT=1	3
+	DAT0=C	1
+	D0=D0+	11		ANNCTRL: annunciators on
+	C=DAT0	B
+	CBIT=1	7
+	DAT0=C	B
+	ELSE
+nlAnn	GOSBVL	=AllOn
+	ENDIF
+	GOVLNG	=setannun
+**********************************************************************
+* Name:		nlOn?
+* Description:
+* ON held: leaves the server (drops the return, falls into nlExit0).
+* Uses:		C CRY
+* RSTK:		1
+**********************************************************************
+nlOn?	GOSBVL	=CINRTN
+	?CBIT=0	15
+	RTNYES
+	C=RSTK
+
+* Exit ****************************************************************
+nlExit0	C=0	A			reason 0: Q, ON
+nlExit	R0=C
+	GOSUB	nlFlush
+	GOSUB	nlAnn
+	D0=(5)	(=nlBUF)+nlSAVE		TIMER1CTRL IRC IOC BAU back
+	C=DAT0	4
+	D1=(5)	#0012E
+	DAT1=C	1
+	CSR	W
+	D1=(2)	#1A
+	DAT1=C	1
+	CSR	W
+	D1=(2)	#10
+	DAT1=C	1
+	CSR	W
+	D1=(2)	#0D
+	DAT1=C	1
+	GOSBVL	=AllowIntr		interrupts on (+ RTI of one taken meanwhile)
+	D0=(2)	(=nlBUF)+nlRATE		#rate (BAU code 6 or 7, nlRok) #reason:
+	C=0	A			  PUSH2# checks the room and GCs (the
+	C=DAT0	1			  core is left by then; p's objects may
+	A=R0				  have taken the entry's two pops)
+	R0=C
+	GOVLNG	=Push2#aLoop
+
+	IFZER	(fSX)+(fLITE)		GX, HP49G: F3
+* p: decode F3 while it arrives ****************************************
+* After K the PC streams the F3 tokens (link/f3opt.c: no header, no pad;
+* 2 nibbles per byte, low first, a last odd nibble padded) and then the
+* CRC of the decoded object (2 bytes, low first). The RBR holds one byte
+* only: every byte is read within ~1300 cycles
+* (0.65 ms at 15360) by zRx into the ring; zNib takes nibbles out of it.
+* Copies go in chunks (16 nibbles near, 128 far) with a zRx after each.
+* Then the CRC of the object is checked (one read pass), then cmPchk.
+* A timeout (no byte for ~0.5 s, TIMER1), a token running past n or a
+* wrong CRC: filler back, reply C (the PC sends p again).
+* Registers: D1 = output  B = ring write  D = ring read (B fields wrap)
+*   R0 = nibbles left of the run  R1 = E (copies), v3 sum  R3 = output end
+*   R4 = last offset
+cmPz	A=R3
+	D1=A				output
+	GOSUB	nlN
+	D0=D0+	nlSLOT
+	DAT0=A	A
+	C=C+A	A
+	R3=C				output end
+	LC(5)	=nlRING
+	B=C	A
+	D=C	A
+	C=0	A
+	R4=C				no last offset
+	D0=(5)	#00137			TIMER1 = F
+	LC(1)	15
+	DAT0=C	1
+zLit	GOSUB	zCnt			literal run
+	GOSUB	zFit
+zLit1	C=R0
+	C=C-1	A
+	GOC	zLitE
+	R0=C
+	GOSUB	zNib
+	DAT1=A	1
+	D1=D1+	1
+	GONC	zLit1
+zLitE	AD1EX
+	D1=A
+	C=R3
+	?A<C	A
+	GOYES	zMat
+	GOTO	zEnd
+zBailJ	GOTO	zBail
+zMat	GOSUB	zCnt			match: 0 = none
+	?C=0	A
+	GOYES	zLit
+	C=C+CON	A,3
+	GOSUB	zFit
+	GOSUB	zV3			offset code: 0 = last
+	?A#0	A
+	GOYES	zNewO
+	A=R4
+	?A=0	A			rep before any offset: bad
+	GOYES	zBailJ
+zNewO	R4=A
+	CD1EX				source = output - offset must not lie
+	D1=C				  below the slot (a garbled token would
+	C=C-A	A			  read I/O or the bank switcher before
+	GOC	zBailJ			  the CRC rejects the object)
+	D0=(5)	(=nlBUF)+nlSLOT
+	A=DAT0	A
+	?C<A	A
+	GOYES	zBailJ
+	A=R4
+	R1=A				E = copy offset: while E < 16 a block
+zCp	C=R0				  of <= E (never overlaps), E doubles
+	?C=0	A
+	GOYES	zLitJ
+	A=R1				A = E
+	LC(5)	16
+	?A>=C	A
+	GOYES	zCpF
+	C=A	A
+	C=C+A	A
+	R1=C				next E = 2E
+	CD1EX				source = output - E
+	D1=C
+	C=C-A	A
+	D0=C
+	C=R0				block = min(left, E)
+	?C<=A	A
+	GOYES	zCk
+	C=A	A
+zCk	A=R0
+	A=A-C	A
+	R0=A
+	GOSBVL	=MOVEDOWN
+	GOSUB	zRx
+	GOTO	zCp
+zCpF	CD1EX				E >= 16: the rest in zFast
+	D1=C
+	C=C-A	A
+	D0=C
+	C=R0
+	GOSUB	zFast
+zLitJ	GOTO	zLit
+* zFast: copy C.A nibbles from D0 to D1, offset >= 16 (forward blocks of
+* 16 are right); a zRx every 4 blocks (~600 cycles apart). Uses A C P R0.
+zFast	P=	12
+zF1	C=C-CON	A,16
+	GOC	zF3
+	A=DAT0	W
+	DAT1=A	W
+	D0=D0+	16
+	D1=D1+	16
+	P=P+1
+	GONC	zF1
+	CR0EX				poll: count to R0, source on RSTK
+	CD0EX
+	RSTK=C
+	GOSUB	zRx
+	C=RSTK
+	D0=C
+	CR0EX
+	GOTO	zFast
+zF3	P=	0			P = 0 on every way out
+	C=C+CON	A,16			0-15 left
+	C=C-1	A
+	RTNC
+	P=C	0
+	A=DAT0	WP
+	DAT1=A	WP
+	CD1EX
+	C+P+1
+	D1=C
+	P=	0
+	RTN
+* zEnd: skip the pad nibble, take the CRC (4 nibbles), check the object.
+zEnd	C=D	A
+	?CBIT=0	0
+	GOYES	zEnd1
+	D=D+1	B			pad
+zEnd1	LC(5)	(=nlBUF)+nlV3
+	R0=C
+	GOSUB	zSt4
+	ELSE
+* p (SX, GX light): raw, no ring ***************************************
+* After K the PC sends the n nibbles (2 per byte, low first, an odd last
+* one alone in a byte), then the CRC of the object (2 bytes, low first).
+* Each byte goes straight into the slot. A timeout: filler back, C.
+cmPz	GOSUB	nlN			C = n, D0 = nlBUF
+	D=C	A
+	D0=D0+	nlSLOT
+	A=R3
+	DAT0=A	A			slot start (zBail)
+	D0=A
+pzRx	GOSUB	nlRx			keeps D0 D
+	GOC	zBail
+	D=D-1	A
+	?D=0	A
+	GOYES	pzOdd
+	DAT0=A	B
+	D0=D0+	2
+	D=D-1	A
+	?D#0	A
+	GOYES	pzRx
+	GONC	pzCrc		= GOTO: carry clear by ?D#0
+pzOdd	DAT0=A	1			the last nibble alone
+pzCrc	D0=(5)	(=nlBUF)+nlV3		the PC's CRC (4 nibbles)
+	GOSUB	nlRx
+	GOC	zBail
+	DAT0=A	B
+	D0=D0+	2
+	GOSUB	nlRx
+	GOC	zBail
+	DAT0=A	B
+	ENDIF
+	GOSUB	nlN
+	B=C	A			n
+	D0=D0+	nlSLOT
+	A=DAT0	A
+	R3=A				slot start again (cmPchk, cmPfil)
+	D0=A
+	GOSUB	nlCrc0			from here only the object is read
+	C=B	A
+	GOSUB	nlCrcN
+	GOSUB	nlCrcR
+	D0=(5)	(=nlBUF)+nlV3
+	A=0	A
+	A=DAT0	4
+	?A#C	A
+	GOYES	zBad
+	GOTO	cmPchk
+	IFZER	(fSX)+(fLITE)		GX, HP49G: F3
+* zFit: R0 = C.A = run length; bad if it runs past the output end.
+zFit	R0=C
+	AD1EX
+	D1=A
+	A=A+C	A
+	C=R3
+	?A<=C	A
+	RTNYES
+	ENDIF
+zBail	GOSUB	nlN
+	D0=D0+	nlSLOT
+	A=DAT0	A
+	R3=A
+zBad	GOSUB	cmPfil			filler back
+	GOSUB	nlBDrn			drain until quiet (the rest of a
+	IFNZ	(fSX)+(fLITE)
+	GOTO	awIdle0			  stream is no command), reply C
+	ELSE
+	GOLONG	awIdle0
+	ENDIF
+	IFZER	(fSX)+(fLITE)		GX, HP49G: F3
+* zSt4: 4 nibbles from the ring to @R0.
+zSt4	GOSUB	zSt
+	GOSUB	zSt
+	GOSUB	zSt
+zSt	GOSUB	zNib
+	C=R0
+	D0=C
+	DAT0=A	1
+	C=C+1	A
+	R0=C
+	RTN
+* zCnt: A.A = C.A = count (15 = escape + v3).
+zCnt	GOSUB	zNib
+	LC(5)	15
+	?A#C	A
+	GOYES	zCnt1
+	GOSUB	zV3
+	A=A+CON	A,15
+zCnt1	C=A	A
+	RTN
+* zV3: A.A = v3 (3 bits per nibble, low first, bit 3 = more). Sum in
+* R1; P = digit number (zNib keeps P, no LC there).
+zV3	P=	0
+	C=0	A
+	R1=C
+zV3d	GOSUB	zNib
+	ST=0	4
+	?ABIT=0	3
+	GOYES	zV3e
+	ST=1	4			more digits
+	ABIT=0	3
+zV3e	C=0	A
+	C=P	0
+zV3m	C=C-1	A			digit * 8^P
+	GOC	zV3a
+	A=A+A	A
+	A=A+A	A
+	A=A+A	A
+	GONC	zV3m
+zV3a	C=R1
+	A=A+C	A
+	R1=A
+	P=P+1
+	?ST=1	4
+	GOYES	zV3d
+	P=	0
+	RTN
+* zNib: A.A = next nibble from the ring; waits (polling) while it is
+* empty, bails after ~0.5 s without a byte. Uses C D0, keeps P.
+zNib	GOSUB	zRx
+	C=D	A
+	?B#C	A
+	GOYES	zNib1
+	D0=(5)	#00137			TIMER1 bit 3 clear: ~0.5 s idle
+	A=DAT0	1
+	?ABIT=1	3
+	GOYES	zNib
+	GOTO	zBail
+zNib1	D0=C
+	A=0	A
+	A=DAT0	1
+	D=D+1	B
+	RTN
+* zRx: a received byte into the ring, TIMER1 = F. Ring full: the byte
+* stays in RBR (Emu48 queues bytes and would flood the ring; on the HP
+* the line is slower than the decoder). Uses A C D0, keeps P.
+zRx	C=D	A			full: D-B = 1 or 2 (mod 256)
+	C=C-B	B
+	C=C-1	B
+	C=C-CON	B,2
+	RTNC
+	D0=(5)	#00111
+	A=DAT0	1
+	?ABIT=0	0
+	RTNYES
+	D0=(2)	#14
+	A=DAT0	B
+	C=B	A
+	D0=C
+	DAT0=A	B
+	B=B+CON	B,2
+	A=0	A
+	A=A-1	A
+	D0=(5)	#00137
+	DAT0=A	1
+	RTN
+
+* r: compress memory while sending it (F3, NLSEND v1 encoder) *********
+* Frame: addr n (as R). Reply: E #1 (not enough free memory: the PC
+* uses R), else K, the F3 tokens (link/f3.py, MIN=4, v3 offsets,
+* 0 = rep; no header, padded to a byte), then the CRC of the n source
+* nibbles (one read pass after the stream). The source must not cover
+* the scratch (rBUF, free memory): its CRC would differ (PC: R).
+* Parse: greedy, one probe; hash h = (x + (x>>8)) & mask of nibbles
+* i..i+3; score (nibbles) = l - 1 - v3len(offcode) - ext(l), rep when
+* >= the new one.
+* Scratch in free memory: table at RSKTOP+16, 4096 x 5 nibbles, or
+* 2048 (ST7) when memory is short; then the output buffer: Emit writes
+* on, rPoll sends a byte whenever the UART takes one; past rCAPN the
+* encoder waits until the PC has it all and starts at the beginning
+* again (rChk at each Emit and after each 16 literal nibbles).
+* Register use in the main loop
+*   D0 = i   D1 = scratch   P = 3   B = table
+*   D  = remaining nibbles, biased: rem-4 (main phase), rem-1 (tail phase, ST1)
+*   R0 = last offset (0 = none)  R1 = literal run start  R2 = output pointer
+*   R3 = l of the token  R4 = offset code of the token (0 = rep)
+* ST1 = tail phase (rem < 4: no new matches)  ST4 = new match found
+* ST6 = final flush  ST7 = 2048-entry table
+=rBUF	EQU #802B0		free RAM gap after nlBUF and the PC's code
+rSP	EQU 0			  +0  send pointer (5)
+rBEG	EQU 5			  +5  output buffer start (5)
+rCAP	EQU 10			  +10 rBEG + rCAPN (5)
+rCAPN	EQU #400		buffer: rCAPN + 64 (tokens and a chunk)
+rNEED	EQU 16+#440		free nibbles beyond the table
+
+rGo	GOSUB	nlPar			addr n, checked
+	CLRST
+	D1=(5)	=AVMEM		A = free nibbles
+	A=DAT1	A
+	LC(5)	#10DD			AVMEM * 5 >= #5000+rNEED
+	?A>=C	A
+	GOYES	rMem
+	ST=1	7			short: 2048 entries
+	LC(4)	#08DD			AVMEM * 5 >= #2800+rNEED
+	?A>=C	A
+	GOYES	rMem
+	GOTO	cmNoMem
+rMem	GOSUB	cmOk
+	D1=(5)	=RSKTOP
+	A=DAT1	A
+	A=A+CON	A,16
+	B=A	A			B = table
+	LC(5)	#5000
+	?ST=0	7
+	GOYES	rTab
+	CSRB.F	A
+rTab	C=C+B	A
+	R2=C				output = start
+	D1=(4)	=rBUF
+	DAT1=C	A			rSP
+	D1=D1+	5
+	DAT1=C	A			rBEG
+	D1=D1+	5
+	A=0	A
+	ABIT=1	10			rCAPN = #400
+	C=C+A	A
+	DAT1=C	A			rCAP
+	C=B	A			clear the table
+	D1=C
+	C=0	W
+	LA(3)	#4FF			1280 * 16 nibbles
+	?ST=0	7
+	GOYES	rZero
+	ASRB.F	A			#27F
+rZero	DAT1=C	W
+	D1=D1+	16
+	A=A-1	A
+	GONC	rZero
+	GOSUB	nlUnc
+	GOSUB	nlAN			D0 = addr, D = n
+	R1=A
+	A=0	W
+	R0=A
+	P=	3
+	D=D-CON	A,4			D = n - 4
+	GONC	rMain
+	GOTO	rLend
+
+* Main loop: position i, D0 = i
+rMain	GOSUB	rPoll
+	?ST=1	1			tail: no new match
+	GOYES	rNoNew
+	A=0	A
+	A=DAT0	WP			A = x
+	C=A	A
+	CSR	A
+	CSR	A
+	C=C+A	X			C = (x + (x>>8)) & #FFF
+	?ST=0	7
+	GOYES	rHash
+	CBIT=0	11			  & #7FF
+rHash	A=C	A
+	A=A+A	A
+	A=A+A	A
+	A=A+C	A
+	A=A+B	A
+	D1=A				D1 = &tab[h]
+	A=DAT1	A			A = cand
+	CD0EX
+	DAT1=C	A			tab[h] = i
+	CD0EX
+	?A=0	A
+	GOYES	rNoNew
+	D1=A
+	A=DAT0	WP
+	C=DAT1	WP
+	?A#C	WP
+	GOYES	rNoNew
+	GOSUB	rMLen
+	GOSUB	rClamp
+	R3=A				R3 = l
+	GOSUB	rOff			A = i - cand
+	C=R0
+	?A#C	A
+	GOYES	rNn1
+	A=0	A			offset = last: rep code
+rNn1	R4=A
+	C=A	A
+	A=R3
+	GOSUB	rScore
+	GOC	rNoNew
+	ST=1	4
+	GONC	rRep
+rNoNew	ST=0	4
+rRep	A=R0				rep: D1 = i - last
+	?A=0	A
+	GOYES	rDecide
+	CD0EX
+	C=C-A	A
+	D1=C
+	C=C+A	A
+	D0=C
+	A=DAT0	P
+	C=DAT1	P
+	?A#C	P
+	GOYES	rDecide
+	GOSUB	rMLen
+	GOSUB	rClamp			A = l_r
+	C=A	A
+	C=C-CON	A,4
+	GOC	rDecide			l_r < MIN
+	C=0	A
+	GOSUB	rScore			D1 = l_r
+	GOC	rDecide
+	?ST=0	4
+	GOYES	rTkRep
+	C=A	A			both: rep if its score >= the new one's
+	RSTK=C
+	CD1EX
+	RSTK=C
+	A=R3
+	C=R4
+	GOSUB	rScore			A = new score
+	C=RSTK
+	D1=C				D1 = l_r
+	C=RSTK
+	?C>=A	A
+	GOYES	rTkRep
+	GONC	rTkNew
+rDecide	?ST=1	4
+	GOYES	rTkNew
+	D0=D0+	1			literal
+	D=D-1	A
+	GOC	rLend
+	GOTO	rMain
+rLend	?ST=1	1
+	GOYES	rFin
+	ST=1	1
+	D=D+CON	A,3			D = rem - 1
+	GONC	rFin
+	GOTO	rMain
+rTkRep	AD1EX
+	R3=A
+	A=0	A
+	R4=A
+	GOC	rEmitG		= GOTO: carry set by the tests (GOYES rTkRep)
+rTkNew	A=R4
+	?A=0	A
+	GOYES	rEmitG
+	R0=A				last = offset
+rEmitG	GOSUB	rEmit
+	C=R3	A			advance by l
+	AD0EX
+	A=A+C	A
+	D0=A
+	R1=A				literal run restarts
+	D=D-C	A
+	GOC	rLend
+	GOTO	rMain
+rFin	ST=1	6
+	GOSUB	rEmit			last literal run
+	P=	0
+	A=R2				pad to a byte
+	D1=(5)	(=rBUF)+rBEG
+	C=DAT1	A
+	A=A-C	A
+	?ABIT=0	0
+	GOYES	rDrn
+	A=R2
+	D1=A
+	C=0	A
+	DAT1=C	1
+	A=A+1	A
+	R2=A
+rDrn	GOSUB	rPoll			send the rest
+	GOC	rDrn
+	GOSUB	nlAN			CRC of the source
+	GOSUB	nlCrc0
+	C=D	A
+	GOSUB	nlCrcN
+	ENDIF
+	IFZER	fSX
+* nlCovT: nlTxCrc with nlCov between taking the CRC and sending it
+* (every read, the port byte and the ROM's too, goes into the CRC).
+nlCovT	GOSUB	nlCrcR
+	GOSUB	nlCov
+	C=R0
+	GOTO	nlTxC4
+	ENDIF				sasm: no IF inside a skipped branch
+**********************************************************************
+* Name:		nlCov / nlUnc
+* Entry:	nlBUF+nlNUM = the frame's port byte
+* Description:
+* Cover again (P=1) / uncover (P=0) a covered port: HP49G: the part
+* mapped at 40000 by the ROM's access entry (1 ACCESSERAM1 (CE2),
+* 2 ACCESSERAM2 (NCE3), #10+n ACCESSIDn with D0 = FlashROMTAB2+5n, flash
+* bank n; 0: nothing). GX: port k through the ROM's access dispatcher
+* 708C2 with D0 = bank switcher 7F040+2(k-2), as its entry 7073F+11(k-2)
+* does (covered-ports-gc.md); ports 0, 1: nothing. SX: none.
+* Exit:		P = 0 (the ROM code returns to the caller)
+* Uses:		A C D0 P
+**********************************************************************
+	IFNZ	f49
+nlCov	P=	1
+nlUnc	C=P	15
+	P=	0
+	D0=(5)	(=nlBUF)+nlNUM
+	A=0	A
+	A=DAT0	B
+	A=A-1	A
+	RTNC				0: port 0
+	?A#0	A
+	GOYES	nlCv2
+	P=C	15
+	GOVLNG	=ACCESSERAM1
+nlCv2	A=A-1	A
+	?A#0	A
+	GOYES	nlCvF
+	P=C	15
+	GOVLNG	=ACCESSERAM2
+nlCvF	A=A-CON	A,14			bank n
+	C=A	A
+	A=A+A	A
+	A=A+A	A
+	A=A+C	A
+	LC(5)	=FlashROMTAB2
+	C=C+A	A
+	D0=C
+	P=C	15
+	GOVLNG	=ACCESSIDn
+	ENDIF
+	IFZER	(fSX)+(f49)		GX: covered ports 2-4
+nlCov	P=	1
+nlUnc	C=P	15
+	P=	0
+	D0=(5)	(=nlBUF)+nlNUM
+	A=0	A
+	A=DAT0	B
+	A=A-CON	A,2
+	RTNC
+	A=A+A	A
+	LC(5)	#7F040
+	C=C+A	A
+	D0=C
+	P=C	15
+	GOVLNG	(=BANKMTHDS)+#2C1	708C2, returns to the caller
+	ENDIF
+	IFZER	(fSX)+(fLITE)		GX, HP49G: F3
+
+
+
+* rPoll: one byte to the UART if it takes one and 2 nibbles wait.
+* Exit: carry set = UART full or a byte sent; carry clear = less than
+* a byte waits: A = waiting - 2 (negative), C = sendptr, D1 = rBUF.
+* Uses A C D1.
+rPoll	D1=(5)	#00112			TBF
+	A=DAT1	1
+	?ABIT=1	0
+	RTNYES				UART full
+	D1=(5)	=rBUF
+	C=DAT1	A
+	A=R2
+	A=A-C	A
+	A=A-CON	A,2
+	GONC	rPoll1
+	RTNCC				less than a byte ready
+rPoll1	CD1EX
+	A=DAT1	B
+	D1=D1+	2
+	CD1EX
+	DAT1=C	A			sendptr += 2
+	D1=(5)	#00116			TBR
+	DAT1=A	B
+	RTNSC
+
+* rChk: D1 = output end -> R2 (the bytes before it go out), a byte to
+* the UART; past the cap: rStall. Exit: D1 = R2, carry clear. Uses A C.
+rChk	CD1EX
+	R2=C
+	GOSUB	rPoll
+	D1=(5)	(=rBUF)+rCAP
+	C=DAT1	A
+	A=R2
+	?A<C	A
+	GOYES	rChk1
+	GOSUB	rStall
+rChk1	A=R2
+	D1=A
+	RTNCC
+
+* rStall: send until less than a byte waits, then start the buffer
+* again (an odd last nibble moves along). Uses A C D1.
+rStall	GOSUB	rPoll			until C = sendptr, A = left - 2
+	GOC	rStall
+	A=A+CON	A,2			A = 0 or 1 nibble left
+	D1=C
+	C=DAT1	1
+	RSTK=C
+	D1=(5)	(=rBUF)+rBEG
+	C=DAT1	A
+	D1=(2)	=rBUF
+	DAT1=C	A			sendptr = start
+	A=A+C	A
+	R2=A
+	D1=C
+	C=RSTK
+	DAT1=C	1
+	RTN
+
+* rMLen: D0 = p, D1 = q -> A[A] = raw common length (may exceed the
+* input), D0 D1 kept, P = 3. Uses A C P RSTK(3), rPoll every 4 chunks.
+rMLen	CD0EX
+	RSTK=C
+	D0=C
+	P=	12
+rMl	A=DAT0	W
+	C=DAT1	W
+	?A#C	W
+	GOYES	rMlMis
+	D0=D0+	16
+	D1=D1+	16
+	P=P+1
+	GONC	rMl
+	CD1EX
+	RSTK=C
+	GOSUB	rPoll
+	C=RSTK
+	D1=C
+	P=	12
+	GOTO	rMl
+rMlMis	P=	0
+rMlF	?A#C	P
+	GOYES	rMlD
+	P=P+1
+	GOTO	rMlF
+rMlD	C=RSTK				C = p
+	AD0EX
+	D0=C				D0 = p
+	A=A-C	A			A = 16 * chunks
+	C=A	A
+	AD1EX
+	A=A-C	A
+	D1=A				D1 = q
+	A=C	A
+	C=0	A
+	C=P	0
+	A=A+C	A
+	P=	3
+	RTN
+
+* rClamp: A[A] = min(l, remaining) (D biased, ST1 = phase). Uses C.
+rClamp	C=D	A
+	C=C+CON	A,1
+	?ST=1	1
+	GOYES	rCl1
+	C=C+CON	A,3
+rCl1	?A<=C	A
+	RTNYES
+	A=C	A
+	RTN
+
+* rOff: A[A] = i - q (D0 = i, D1 = q, both kept). Uses A C RSTK(1).
+rOff	CD0EX
+	RSTK=C
+	AD1EX
+	D1=A
+	C=C-A	A
+	A=C	A
+	C=RSTK
+	D0=C
+	RTN
+
+* rScore: A[A] = l, C[A] = offset code (0 = rep) -> A[A] = l - cost - 1,
+* CS if l <= cost; D1 = l. cost = 1 + v3len(code) + (l >= 18 ?
+* v3len(l-18) : 0) nibbles. Uses A C D1 RSTK(2).
+rScore	D1=A
+	RSTK=C
+	C=A	A
+	A=0	A
+	A=A+CON	A,2			match nibble + 1
+	C=C-CON	A,16
+	GOC	rSc1
+	C=C-CON	A,2
+	GOC	rSc1
+	GOSUB	rNLen			length extension
+rSc1	C=RSTK
+	GOSUB	rNLen			offset code
+	CD1EX
+	D1=C
+	C=C-A	A
+	A=C	A
+	RTN
+
+* rNLen: A[A] += v3len(C[A]); C = 0
+rNLen	A=A+1	A
+	CSRB.F	A
+	CSRB.F	A
+	CSRB.F	A
+	?C=0	A
+	RTNYES
+	GONC	rNLen
+
+* rEmit: D0 = i, R1 = literal start, R2 = output, R3 = l, R4 = offset
+* code, ST6 = final (literal run only) -> R2 = output pointer, D0 kept,
+* P = 3; R1 used (the caller sets it again). Uses A C D1 P RSTK(4).
+* Writes: count (+ v3), the literal nibbles, then m = l-3 (+ v3), v3(code).
+rEmit	P=	0
+	CD0EX
+	RSTK=C				push i
+	A=R1
+	D0=A				D0 = literal start
+	C=C-A	A
+	R1=C				R1 = count
+	A=R2
+	D1=A
+	GOSUB	rChk			room for the token?
+	A=R1
+	GOSUB	rWrLen
+rCp	C=R1
+	C=C-CON	A,16
+	GOC	rCpL
+	R1=C
+	A=DAT0	W
+	DAT1=A	W
+	D0=D0+	16
+	D1=D1+	16
+	GOSUB	rChk
+	GONC	rCp		= GOTO: carry clear by rChk
+rCpL	C=C+CON	A,16
+	?C=0	A
+	GOYES	rCpD
+	C=C-1	A
+	P=C	0
+	A=DAT0	WP
+	DAT1=A	WP
+	P=	0
+	AD1EX
+	A=A+C	A
+	A=A+1	A
+	D1=A
+rCpD	?ST=1	6
+	GOYES	rEmE
+	A=R3
+	A=A-CON	A,3
+	GOSUB	rWrLen
+	A=R4
+	GOSUB	rV3
+rEmE	CD1EX
+	R2=C
+	C=RSTK
+	D0=C
+	P=	3
+	RTN
+
+* rWrLen / rV3: A[A] = v, D1 = output, P = 0; rWrLen: v < 15 as one
+* nibble, else 15 + v3(v-15); rV3: v3(v). D1 advanced. Uses A C.
+rWrLen	C=0	A
+	LC(1)	15
+	A=A-C	A
+	GONC	rWl15
+	A=A+C	A
+	C=A	A
+rV3w	DAT1=C	1
+	D1=D1+	1
+	RTN
+rWl15	DAT1=C	1
+	D1=D1+	1
+rV3	C=A	A
+	ASRB.F	A
+	ASRB.F	A
+	ASRB.F	A
+	?A=0	A
+	GOYES	rV3w
+	CBIT=1	3
+	DAT1=C	1
+	D1=D1+	1
+	GOTO	rV3
+	ENDIF				GX only from zSt4
