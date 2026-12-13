@@ -16,8 +16,9 @@ debugs machine code and RPL on the HP from the PC.
   from the backup folder or from a single `.zip`.
 - **Remote debugger** for machine code and RPL: stepping (Into, Next, Out), breakpoints and Run,
   hooks and Go at full speed on the HP, views of memory and the stacks, ROM entry names.
-- **All three models**: HP48GX, HP48SX and HP49G (ROM 2.10), from one source; every HP48 ROM
-  revision works.
+- **All three models**: HP48GX, HP48SX and HP49G, from one source. Every HP48 ROM revision
+  works; on the HP49G NIBLINK uses only ROM entries that stay the same across versions (tested
+  with ROM 2.10).
 - **Also**: the stack in a window of its own, previews of objects (also graphics), reordering
   and renaming on the HP, screen capture, setting the HP's clock.
 

@@ -16,7 +16,7 @@ Help syntax kept: "## " subsection headings, "• " list items, [[Label|#SECTION
 NibLink is a program for the PC that moves objects, libraries and backups between the PC and an HP48GX, HP48SX or HP49G over a serial cable or Emu48's virtual cable, and debugs machine code and RPL on the HP from the PC. The HP side is NIBLINK, a small library that the PC installs itself; transfers are fast, compressed where the model allows it, and the library takes little memory. Backups are incremental, so a second backup sends only what changed. The remote debugger has breakpoints and Run (stepping at the PC's pace) and hooks and Go (full speed on the HP). NibLink is for people who work with an HP48 or HP49G and a computer, from archiving to writing and debugging their own code. It is free software under the MIT license, (c) 2026 Fabian Hassler.
 
 ## What you need
-• An HP48GX, HP48SX or HP49G (ROM 2.10 on the HP49G). Every HP48 ROM revision works.
+• An HP48GX, HP48SX or HP49G. Every HP48 ROM revision works; the HP49G is tested with ROM 2.10.
 • A serial cable (a USB serial adapter is fine) or Emu48 with a virtual cable.
 • A PC with macOS, Linux or Windows.
 
@@ -444,7 +444,7 @@ The machine code and RPL debugger work on every model. Entry names come from the
 ### Backups
 A backup notes the model it came from. Its HOME is stored the same way on all models.
 ### HP49G
-The HP49G is not fully supported yet. It is tested with ROM 2.10. NIBLINK itself uses only ROM entries that stay the same across versions, so it should work on others (untested).
+The HP49G is tested in Emu48 with ROM 2.10, not yet on a real HP49G. NIBLINK itself uses only ROM entries that stay the same across versions, so other ROM versions should work too (untested).
 NibLink starts NIBLINK from the HP49G's XModem server or its Kermit server, and installs it from there when it is missing (NibLink asks for the port first). Over Kermit the HP49G first refuses an HP48 file (Invalid Syntax), which takes a few seconds.
 The HP49G's own object types (integers, symbolic matrices, flash pointers, aplets, minifonts) transfer and show by name.
 <!-- end -->
