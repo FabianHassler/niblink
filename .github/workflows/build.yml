@@ -29,7 +29,7 @@ jobs:
           cd app/build
           SDL_VIDEODRIVER=dummy timeout 30 ./niblink-gui --shot s.png
           test -s s.png
-          ./niblink 2>&1 | head -1
+          (./niblink || true) 2>&1 | head -1   # (no arguments: its usage, exit code 1)
 
   windows:
     runs-on: windows-latest
@@ -50,7 +50,7 @@ jobs:
           cp /ucrt64/bin/SDL3.dll .
           SDL_VIDEODRIVER=dummy timeout 30 ./niblink-gui.exe --shot s.png
           test -s s.png
-          ./niblink.exe 2>&1 | head -1
+          (./niblink.exe || true) 2>&1 | head -1
       - uses: actions/upload-artifact@v4
         with:
           name: niblink-windows

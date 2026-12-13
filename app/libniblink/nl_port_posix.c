@@ -24,10 +24,8 @@ struct nl_termios2 {
 #ifndef BOTHER
 #define BOTHER 0010000
 #endif
-#ifndef TCGETS2
-#define TCGETS2 _IOR('T', 0x2A, struct nl_termios2)
-#define TCSETS2 _IOW('T', 0x2B, struct nl_termios2)
-#endif
+#define NL_TCGETS2 _IOR('T', 0x2A, struct nl_termios2)    /* (own names: glibc's TCGETS2 needs its */
+#define NL_TCSETS2 _IOW('T', 0x2B, struct nl_termios2)    /*  struct termios2, not declared here) */
 #endif
 
 static int sysfail(nl_t *hp, const char *what)
@@ -154,11 +152,11 @@ void nlp_speed(nl_t *hp, int baud)
     (void)ioctl(hp->fd, _IOW('T', 2, speed_t), &s);
 #elif defined(__linux__)
     struct nl_termios2 t;           /* any rate (15360) through termios2 + BOTHER; a pty takes it too */
-    if (baud > 0 && ioctl(hp->fd, TCGETS2, &t) == 0) {
+    if (baud > 0 && ioctl(hp->fd, NL_TCGETS2, &t) == 0) {
         t.c_cflag = (t.c_cflag & ~(tcflag_t)CBAUD) | BOTHER;
         t.c_cflag = (t.c_cflag & ~(tcflag_t)(CBAUD << 16)) | (BOTHER << 16);   /* (input rate too) */
         t.c_ispeed = t.c_ospeed = (speed_t)baud;
-        (void)ioctl(hp->fd, TCSETS2, &t);
+        (void)ioctl(hp->fd, NL_TCSETS2, &t);
     }
 #else
     (void)hp, (void)baud;

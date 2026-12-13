@@ -4,7 +4,7 @@ CFLAGS ?= -O2
 override CFLAGS += -std=c99 -Wall -Wextra -Ilibniblink -I$(B)
 # Linux: -std=c99 hides the POSIX parts of libc (ptys, clock_gettime, realpath ...) without this
 ifeq ($(shell uname -s),Linux)
-override CFLAGS += -D_DEFAULT_SOURCE
+override CFLAGS += -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=700   # (glibc: posix_openpt & co. need X/Open)
 endif
 B      = build
 -include local.mk     # own settings (not in git), e.g. SDL3_STATIC = /path/to/slim/sdl3

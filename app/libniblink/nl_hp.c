@@ -1270,8 +1270,8 @@ static int poke_obj(nl_t *hp, long addr, const uint8_t *d, long n, uint8_t **out
 
 int nl_write(nl_t *hp, long addr, const uint8_t *d, long n)
 {
-    uint8_t *o;
-    long l;
+    uint8_t *o = NULL;
+    long l = 0;
     int r = poke_obj(hp, addr, d, n, &o, &l);
     if (r)
         return r;
