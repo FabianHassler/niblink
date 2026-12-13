@@ -1,0 +1,55 @@
+#!/bin/sh
+# hplib — build a library from System RPL source (rplcomp, makerom, sasm, then the library CRC).
+#   hplib [-m sx|49|NAME] src.s out.lib "Title shown in LIBRARY menu" ConfigLabel
+# Run it in the source directory (INCLUDEs are relative to it). The source declares xROMID, the
+# commands (xNAME/NULLNAME) and the config object label. Unsupported entries: the project's
+# gentries.a, INCLUDEd by the source. -m: the model (hpmodel.sh), default gx.
+# Output: an HP binary (HPHP48-X header; 49: HPHP49-X) with the library CRC.
+set -e
+here=$(cd "$(dirname "$0")" && pwd -P)
+. "$here/hpmodel.sh"
+model=gx
+[ "$1" = -m ] && { model=$2; shift 2; }
+usage='usage: hplib [-m sx|49|NAME] src.s out.lib title cfglabel'
+src=${1:?$usage}
+out=${2:?$usage}
+title=${3:?$usage}
+cfg=${4:?$usage}
+work=$(mktemp -d "${TMPDIR:-/tmp}/hplib.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+hp_model "$model" "$work" "$src"
+cp "$entries" "$work/SupRomEntr.a"
+
+"$RPLCOMP" "$src" "$work/__lib.a" "$work/__lib.ext"
+
+cd "$work"
+printf '%s\n' "TITLE $title" "OUTPUT __xx.o" "LLIST __xx.lr" "CONFIGURE $cfg" "NAME $title" \
+  "ROMPHEAD __head.a" "REL __lib.o" "TABLE __hash.a" "FINISH __end.a" "END" > __build.mn
+"$MAKEROM" __build.mn __build.m
+
+printf 'fSX\tEQU\t%s\nf49\tEQU\t%s\n%s\tNIBASC\t/HPHP48-X/\n\tINCLUDE\t%s/SupRomEntr.a\n\tINCLUDE\t%s/__head.a\n\tINCLUDE\t%s/__lib.a\n\tINCLUDE\t%s/__hash.a\n\tINCLUDE\t%s/__end.a\n' \
+ "$fsx" "$f49" "$equs" "$work" "$work" "$work" "$work" "$work" > __tmp.a
+cd - > /dev/null                                          # sasm in the source directory: its INCLUDEs relative
+rc=0; "$SASM" -EHN -o "$work/__tmp.o" "$work/__tmp.a" 2> "$work/err.txt" || rc=$?
+[ -s "$work/err.txt" ] && cat "$work/err.txt" >&2         # sasm ": warning:" lines do not fail
+if [ "$rc" -ne 0 ] || grep -qv ': warning: ' "$work/err.txt"; then exit 1; fi
+# the library CRC (the last 4 nibbles: CRC-16 of the nibbles from the size field on) and the header
+python3 -I - "$work/__tmp.o" "$out" "$hdr" <<'PY'
+import sys
+src, out, hdr = sys.argv[1:4]
+b = open(src, 'rb').read()
+n = [x for c in b[8:] for x in (c & 15, c >> 4)]          # nibbles, low first
+if n[:5] != [0, 4, 0xB, 2, 0]:
+    sys.exit('hplib: not a library (no DOLIB prolog)')
+size = sum(d << 4 * i for i, d in enumerate(n[5:10]))
+crc = 0
+for d in n[5:size + 1]:                                   # the size field .. before the CRC
+    crc = (((crc ^ d) & 15) * 0x1081) ^ (crc >> 4)
+crc &= 0xFFFF
+n[size + 1:size + 5] = [crc >> 4 * i & 15 for i in range(4)]
+if len(n) % 2:
+    n.append(0)
+open(out, 'wb').write(hdr.encode() + bytes(n[i] | n[i + 1] << 4 for i in range(0, len(n), 2)))
+PY
+size=$(( $(wc -c < "$out") - 8 ))
+echo "$out: $size bytes ($(( size * 2 )) nibbles) without the transfer header" >&2

@@ -1,0 +1,32 @@
+#!/bin/sh
+# hpcode — assemble a machine-language source into a code object.
+#   hpcode [-m sx|49|NAME] src.a [out.hp]
+# Prints the code object as hex nibbles (memory order); out.hp: also an HP binary (HPHP48-X
+# header; 49: HPHP49-X). The source holds only the ML body; the DOCODE prolog and length are
+# added here. Supported entries are included automatically; unsupported ones come from the
+# project's gentries.a, INCLUDEd by the source. -m: the model (hpmodel.sh), default gx.
+set -e
+here=$(cd "$(dirname "$0")" && pwd -P)
+. "$here/hpmodel.sh"
+model=gx
+[ "$1" = -m ] && { model=$2; shift 2; }
+src=${1:?usage: hpcode [-m sx|49|NAME] src.a [out.hp]}
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/hpcode.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+hp_model "$model" "$tmp" "$src"
+{
+  printf 'fSX\tEQU\t%s\nf49\tEQU\t%s\n%s' "$fsx" "$f49" "$equs"
+  printf '\tINCLUDE\t%s\n\tCON(5)\t=DOCODE\n\tREL(5)\thpcode_end\n' "$entries"
+  printf '\tINCLUDE\t%s\nhpcode_end\n' "$(abspath "$src")"
+} > "$tmp/all.a"
+out2=${2:-}
+if ! "$SASM" -e -N -h -o "$tmp/out.hex" "$tmp/all.a" 2> "$tmp/err"; then
+  cat "$tmp/err" >&2; exit 1
+fi
+[ -s "$tmp/err" ] && cat "$tmp/err" >&2                   # sasm ": warning:" lines do not fail
+grep -qv ': warning: ' "$tmp/err" && exit 1
+hex=$(tr -d ' \n' < "$tmp/out.hex")
+printf '%s\n' "$hex"
+echo "size: ${#hex} nibbles" >&2
+[ -n "$out2" ] && hp_write "$hex" "$out2"
+exit 0
