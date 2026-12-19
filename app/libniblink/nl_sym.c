@@ -88,7 +88,8 @@ int nl_syms_load(nl_syms_t *s, const char *path)
             for (int l; (l = tok(&p, &t)) > 0; )
                 if (l == 2 && !strncmp(t, "ml", 2)) k = 'm';
                 else if (l == 3 && !strncmp(t, "pco", 3)) k = 'p';
-                else if (l >= 3 && !strncmp(t, "rpl", 3)) k = 'r';
+                else if ((l >= 3 && !strncmp(t, "rpl", 3)) || (l == 3 && (!strncmp(t, "pfx", 3) ||
+                         !strncmp(t, "ind", 3)))) k = 'r';  /* prefix, indirect: RPL words */
                 else if (l == 3 && !strncmp(t, "ram", 3)) k = 'a';
                 else if (l == 2 && !strncmp(t, "io", 2)) k = 'i';
             if (*t1 == '=')
