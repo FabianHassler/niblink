@@ -260,7 +260,7 @@ In Settings > Backup you set:
 • Backup folder: any folder, made at the first backup.
 • Ask for a backup at every connect.
 • Keep the newest backups per calculator: after each backup, older ones of that calculator are deleted. 0 keeps every backup.
-The Backups window deletes old backups by hand (below). Objects that no other backup uses are removed with them.
+The Backups window deletes old backups by hand (below). Objects that no other backup uses are removed with them. An object written in the last 6 hours stays until a later delete: a backup running in another NibLink may still need it.
 ### A copy in one file
 Backup > Save HOME / ports to a .zip or .bak ... writes one file into the PC folder, with no history. Everything is read, not only changes. Give the file a name without a path; Save writes it. Backup > Save portN to a .zip ... saves one port (open the port in the HP pane first).
 A `.zip` holds:

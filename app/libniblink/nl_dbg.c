@@ -2562,6 +2562,12 @@ static int tree(nl_dbg_t *d, unsigned long ob, tree_t *t, uint8_t **bp, long *sz
         if (pro != R_DOCOL && pro != R_DOCODE)
             break;
         int k = nl_obsize(b, len, 0, &sz, NULL);
+        if (!k && sz > len) {               /* a code object: its length field, not yet read whole */
+            if (sz > 16384 || ob + (unsigned long)sz > 0x100000UL)
+                break;
+            len = sz;
+            continue;
+        }
         if (!k) {
             memset(b + sz, 0, 22);
             if (pro == R_DOCOL)

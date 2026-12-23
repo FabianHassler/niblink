@@ -67,7 +67,7 @@ int nl_zip_create(nl_zip_t **out, const char *path, char *msg)
         say(msg, "%s: cannot create", path);
         free(z->path);
         free(z);
-        return NL_EIO;
+        return NL_EFILE;
     }
     time_t now = time(NULL);
     struct tm tm;
@@ -102,7 +102,7 @@ int nl_zip_add(nl_zip_t *z, const char *name, const uint8_t *data, size_t n, cha
     if (fwrite(h, 1, 30, z->f) != 30 || fwrite(name, 1, nl, z->f) != nl || fwrite(data, 1, n, z->f) != n) {
         say(msg, "%s: write error", z->path);
         z->err = 1;
-        return NL_EIO;
+        return NL_EFILE;
     }
     if (z->cdn + 46 + nl > z->cdcap) {
         size_t c = (z->cdcap + 46 + nl) * 2;
@@ -157,12 +157,12 @@ int nl_zip_close(nl_zip_t *z, int keep, char *msg)
         le(e + 20, 0, 2);
         if (z->nent > 0xFFFF || (z->cdn && fwrite(z->cd, 1, z->cdn, z->f) != z->cdn) || fwrite(e, 1, 22, z->f) != 22) {
             say(msg, "%s: write error", z->path);
-            r = NL_EIO;
+            r = NL_EFILE;
         }
     }
     if (fclose(z->f) && r == NL_OK && keep && !z->err) {
         say(msg, "%s: write error", z->path);
-        r = NL_EIO;
+        r = NL_EFILE;
     }
     if (!keep || z->err || r)
         remove(z->path);
@@ -180,7 +180,7 @@ int nl_zip_read(const char *path, nl_zread_t *zr, char *msg)
     FILE *f = fopen(path, "rb");
     if (!f) {
         say(msg, "%s: cannot open", path);
-        return NL_EIO;
+        return NL_EFILE;
     }
     fseek(f, 0, SEEK_END);
     long sz = ftell(f);
@@ -190,7 +190,7 @@ int nl_zip_read(const char *path, nl_zread_t *zr, char *msg)
         fclose(f);
         free(b);
         say(msg, "%s: read error", path);
-        return b ? NL_EIO : NL_ENOMEM;
+        return b ? NL_EFILE : NL_ENOMEM;
     }
     fclose(f);
     long i = sz - 22;

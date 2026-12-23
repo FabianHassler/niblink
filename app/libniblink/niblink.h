@@ -16,13 +16,14 @@
 enum {
     NL_OK = 0,
     NL_ERR = -1,        /* other error */
-    NL_EIO = -2,        /* OS error on the port or a file */
+    NL_EIO = -2,        /* OS error on the port: the line is lost */
     NL_ETIMEOUT = -3,   /* no reply in time */
     NL_EHP = -4,        /* RPL error on the HP: hp->hperr */
     NL_EUNKNOWN = -5,   /* obsize: prolog unknown */
     NL_ENOMEM = -6,
     NL_EPROTO = -7,     /* wrong status byte / CRC */
-    NL_ECANCEL = -8     /* stopped by hp->cancel; the HP is in a clean state again */
+    NL_ECANCEL = -8,    /* stopped by hp->cancel; the HP is in a clean state again */
+    NL_EFILE = -9       /* OS error on a PC file (the line is fine) */
 };
 
 #define NL_MSGLEN 256

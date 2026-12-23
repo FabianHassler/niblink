@@ -1063,7 +1063,8 @@ zFit	R0=C
 	?A<=C	A
 	RTNYES
 	ENDIF
-zBail	GOSUB	nlN
+zBail	P=	0			zNib times out in zV3 at P = digit number
+	GOSUB	nlN
 	D0=D0+	nlSLOT
 	A=DAT0	A
 	R3=A

@@ -86,7 +86,7 @@ dbPC0	LC(5)	(dbCC)+2-(dbPC0)
 * dbHook: the user's GOSBVL =nlHOOK, redirected here by the PC: RTN (a no-op)
 * outside a Go; for a Go the PC writes NOP4 (6300) over it: on into dbCatch
 * (the hook's return = where it was, then C.A: 2 RSTK levels).
-dbHook	RTN
+=dbHook	RTN
 	NIBHEX	00
 
 * Catch: save every register in the block. Three entries (the PC's

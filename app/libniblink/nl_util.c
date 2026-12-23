@@ -246,7 +246,7 @@ int nl_read_hpfile(const char *path, uint8_t **nibs, long *n, char *msg)
     FILE *f = fopen(path, "rb");
     if (!f) {
         say(msg, "%s: cannot open", path);
-        return NL_EIO;
+        return NL_EFILE;
     }
     fseek(f, 0, SEEK_END);
     long sz = ftell(f);
@@ -256,7 +256,7 @@ int nl_read_hpfile(const char *path, uint8_t **nibs, long *n, char *msg)
         fclose(f);
         free(b);
         say(msg, "%s: read error", path);
-        return b ? NL_EIO : NL_ENOMEM;
+        return b ? NL_EFILE : NL_ENOMEM;
     }
     fclose(f);
     int r = nl_hpfile_mem(b, (size_t)sz, nibs, n, path, msg);
@@ -315,7 +315,7 @@ int nl_write_hpfile(const char *path, const uint8_t *nibs, long n, int model, ch
     free(b);
     if (!ok) {
         say(msg, "%s: write error", path);
-        return NL_EIO;
+        return NL_EFILE;
     }
     return NL_OK;
 }

@@ -73,6 +73,7 @@ typedef struct bsinfo {
 typedef struct bslist {
     bsinfo_t *b;
     int n;
+    int nbad;           /* *.txt that may be manifests but could not be listed (bs_prune then removes nothing) */
 } bslist_t;
 int bs_list(const char *dir, bslist_t *l, char *msg);  /* a missing dir = empty list, NL_OK */
 void bs_list_free(bslist_t *l);

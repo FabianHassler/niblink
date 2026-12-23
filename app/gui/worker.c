@@ -57,6 +57,8 @@ static void opname(const char *s)
     SDL_UnlockMutex(W.mu);
 }
 
+static void dbg_ended(void);
+
 /* an error of a call: status line; a lost port disconnects */
 static int fail(const char *what, int r)
 {
@@ -66,6 +68,11 @@ static int fail(const char *what, int r)
     else
         setst(1, "%s: %s", what, W.hp.msg);
     if (r == NL_EIO) {
+        /* a debug session ends with the line (else every request after a reconnect waits for its Go or
+           Abort); the HP's vector cannot be put back over it */
+        W.dbs.von = 0;
+        W.dbs.live = 0;
+        dbg_ended();
         nl_close(&W.hp);
         SDL_LockMutex(W.mu);
         W.lost = W.connected;
@@ -862,7 +869,7 @@ static int load_file(const char *path, int as_string, uint8_t **o, long *n)
         if (f)
             fclose(f);
         setst(1, "%s: cannot read", base(path));
-        return NL_EIO;
+        return NL_EFILE;
     }
     if (as_string < 0)
         as_string = !nl_hphead(h, fread(h, 1, 7, f));
@@ -880,7 +887,7 @@ static int load_file(const char *path, int as_string, uint8_t **o, long *n)
         free(b);
         free(x);
         setst(1, "%s: cannot read", base(path));
-        return NL_EIO;
+        return NL_EFILE;
     }
     fclose(f);
     if (autodet && k >= 5 && !memcmp(b, "%%HP:", 5)) {
@@ -1551,7 +1558,7 @@ static void do_ibackup(const wreq_t *q)
 {
     nl_t *hp = &W.hp;
     const char *dir = q->path;
-    bslist_t bl = { NULL, 0 };
+    bslist_t bl = { NULL, 0, 0 };
     bsman_t *prev = NULL, m;
     int nprev = 0, r = NL_OK, nsig = 0, cut = 0;
     ibk_t *sig = NULL;
@@ -2133,6 +2140,22 @@ static int rs_port(const rsport_t *x, int over)
     int k = x->port, r;
     unsigned long pro = nl_nibs_num(x->obj);
     if (over) {
+        /* room first: the one purged frees its own size (not listed: none, to be safe), else both are gone */
+        SDL_LockMutex(W.mu);
+        const hpport_t *p0 = W.ports_valid ? hpport_find(&W.ports, k) : NULL;
+        long freed = 0;
+        for (int i = p0 ? p0->first : 0; p0 && i < p0->first + p0->n; i++) {
+            const hpent_t *o = &W.ports.o[i];
+            if (x->libnum >= 0 ? o->libnum == x->libnum
+                               : o->libnum < 0 && o->idlen == x->idlen && !memcmp(o->id, x->id, (size_t)x->idlen))
+                freed = o->size;
+        }
+        const char *why0 = !p0 || !p0->ram ? "not a RAM port here" : p0->freen + freed < x->n + 5 ? "no room" : NULL;
+        SDL_UnlockMutex(W.mu);
+        if (why0) {
+            snprintf(hp->msg, sizeof hp->msg, "port %d: %s (the one there is kept)", k, why0);
+            return NL_ERR;
+        }
         r = x->libnum >= 0 ? nl_purge(hp, x->libnum) : run_tagged(k, -1, x->id, x->idlen, a_purge);
         if (r || (r = do_ports()))
             return r;
@@ -3480,7 +3503,8 @@ static void do_dbg(const wreq_t *q)
             fail(nm[q->sub], r);
         if (!d->live) {
             dbg_ended();
-            do_stack();
+            if (W.connected)            /* (a lost line: nothing to show) */
+                do_stack();
         } else
             dbg_view();
         return;

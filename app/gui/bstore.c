@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include "bstore.h"
 #include "restore.h"
 #ifdef _WIN32
@@ -491,11 +492,15 @@ static int addinfo(bslist_t *l, int *cap, const char *dir, const char *fname)
     if (nl < 5 || strcmp(fname + nl - 4, ".txt") || fname[0] == '.')
         return NL_OK;
     memset(&m, 0, sizeof m);
-    if (snprintf(m.path, sizeof m.path, "%s/%s", dir, fname) >= (int)sizeof m.path)
+    if (snprintf(m.path, sizeof m.path, "%s/%s", dir, fname) >= (int)sizeof m.path) {
+        l->nbad++;
         return NL_OK;
+    }
     FILE *f = fopen(m.path, "rb");
-    if (!f)
+    if (!f) {
+        l->nbad++;
         return NL_OK;
+    }
     int ok = getline_(f, line, sizeof line) == 1 && !strcmp(line, MAGIC);
     for (int k = 0; ok && k < 40 && getline_(f, line, sizeof line) == 1; k++) {
         if (!*line || *line == '#')
@@ -504,6 +509,8 @@ static int addinfo(bslist_t *l, int *cap, const char *dir, const char *fname)
             break;              /* the first entry line */
     }
     fclose(f);
+    if (ok && !*m.date)
+        l->nbad++;              /* a manifest without its date: not listed, but its objects stay */
     if (!ok || !*m.date)
         return NL_OK;
     if (l->n == *cap) {
@@ -556,7 +563,7 @@ int bs_list(const char *dir, bslist_t *l, char *msg)
 {
     int cap = 0, missing, r;
     l->b = NULL;
-    l->n = 0;
+    l->n = l->nbad = 0;
     r = scandir_(dir, l, &cap, &missing);
     if (r) {
         bs_list_free(l);
@@ -855,6 +862,8 @@ static int objfiles(const char *dir, keyset_t *out)  /* objects/<key>.hp (and le
 #endif
 }
 
+#define PRUNE_AGE (6 * 3600)        /* s: an unused object file younger than this stays */
+
 int bs_prune(const char *dir, long *nrm, char *msg)
 {
     bslist_t l;
@@ -864,6 +873,10 @@ int bs_prune(const char *dir, long *nrm, char *msg)
     *nrm = 0;
     if ((r = bs_list(dir, &l, msg)))
         return r;
+    if (l.nbad) {                       /* a manifest not listed may use them: nothing removed */
+        bs_list_free(&l);
+        return NL_OK;
+    }
     for (int i = 0; i < l.n && !r; i++) {
         bsman_t m;
         if ((r = bs_read(l.b[i].path, &m, msg)))
@@ -886,11 +899,14 @@ int bs_prune(const char *dir, long *nrm, char *msg)
                 keep = used.n && bsearch(&kp, used.k, (size_t)used.n, sizeof *used.k, keycmp) != NULL;
             } else if (!dot || strcmp(dot, ".hp.tmp"))  /* (bs_put's: <key>.hp.tmp) */
                 keep = 1;               /* not ours: left alone */
-            if (!keep) {
-                snprintf(p, sizeof p, "%s/objects/%s", dir, files.k[i]);
-                if (!remove(p))
-                    (*nrm)++;
-            }
+            snprintf(p, sizeof p, "%s/objects/%s", dir, files.k[i]);
+            /* a young one may be a backup's still being written (its manifest comes last; another
+               process may run it): a later prune takes it */
+            struct stat st;
+            if (!keep && !stat(p, &st) && time(NULL) - st.st_mtime < PRUNE_AGE)
+                keep = 1;
+            if (!keep && !remove(p))
+                (*nrm)++;
         }
     } else if (r == NL_ENOMEM)
         say(msg, "%s: out of memory", dir);
