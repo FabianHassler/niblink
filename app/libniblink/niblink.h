@@ -460,15 +460,18 @@ typedef struct nl_dbg {
     int npw;
     long elen;                  /* the engine's length (nlDBG: its object ends at dbB + 807) */
     unsigned long sob;          /* the start object (RPL: the secondary whose slots nl_dbg_rpl_slots walks) */
-    struct { unsigned long a; uint8_t ml, comp; long hits; } hk[NL_DBG_HOOKN];   /* hooks: ml (else an RPL
-                                   slot), comp = compiled (GOSBVL =nlHOOK: Jazz's vector; added when hit) */
+    struct { unsigned long a; uint8_t ml, comp, own; long hits; } hk[NL_DBG_HOOKN];   /* hooks: ml (else an
+                                   RPL slot), comp = compiled (GOSBVL =nlHOOK: Jazz's vector; added when hit),
+                                   own = a compiled one in the started object (a Go writes its stub jump in) */
     uint8_t vsave[7];           /* the vector's 7 nibbles before the session (Jazz's GOVLNG, a RTN, ...) */
     int von;                    /* the vector points to dbHook (nl_dbg_hook_on) */
     int nhk;
     unsigned long fa[NL_DBG_HOOKN + 1], fk[NL_DBG_HOOKN + 1];  /* nl_dbg_hgo: what it wrote in (the set
                                    hooks, then the finish slot) and what was there */
+    int fh[NL_DBG_HOOKN + 1];   /* fa[i]'s hook (hk index; -1: the finish slot) */
     int rsfull;                 /* nl_dbg_hgo: the RSTK was full at an ML hook (levels may be lost) */
-    int fn;
+    int fn, hgh;                /* hgh: the hook the last nl_dbg_hgo stopped at (-1: none), at hga */
+    unsigned long hga;
     unsigned long long fml;     /* bit i: fa[i] is an ML hook (7 nibbles), else a marker (5) */
 } nl_dbg_t;
 /* start on the object on level 1 as EVAL would (pre: nibbles run before, e.g. a recall to level 1;

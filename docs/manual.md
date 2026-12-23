@@ -389,7 +389,7 @@ A hook is a stop for Go, which runs at full speed. Breakpoints stop only Run. Go
 • Set from NibLink: right click a code line > Set a hook (Remove the hook). In RPL mode: a stream line that holds a pointer (not an embedded object, which a case word may skip). In ML mode: an instruction of a code object in the debugged object, with no jump into its 7 nibbles. For a program it calls, compile a hook in. The PC writes the hook into the code for each Go and puts it back after. Go stops at it, with the line not run yet.
 • Go to here (the code line's menu): Go with a hook there for this Go only.
 • Hooks are listed beside the breakpoints, with their hits, and shown in orange in Code.
-• An ML hook costs 2 return stack levels at the stop. When the stack was full there, the status line warns that its deepest levels may be lost.
+• An ML hook set from NibLink costs 1 return stack level at the stop, and so does a compiled one in the debugged object once Go has stopped at it (NibLink then writes over it too). Any other compiled hook costs 2. When the stack was full there, the status line warns that its deepest levels may be lost.
 • The end of the session (Go to the end, Release, Abort, an error) puts every hook back, and the vector gets its old contents.
 ### Views and names
 The Views list (below Code) holds the memory you watch. Each view costs one read per step; with no view, only the registers' D0 and D1 lines are read.

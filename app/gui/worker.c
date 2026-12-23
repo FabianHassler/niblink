@@ -2885,7 +2885,7 @@ static void dbg_hgo(void)
     if (!(r = nl_dbg_read(d, nl_ram(hp, 0x806E9), 10, tt))) {
         unsigned long t0 = nnum(tt, 5), t1 = nnum(tt + 5, 5);
         for (int i = 0; i < d->nhk; i++)
-            if (!d->hk[i].comp && d->hk[i].a >= t0 && d->hk[i].a < t1)
+            if ((!d->hk[i].comp || d->hk[i].own) && d->hk[i].a >= t0 && d->hk[i].a < t1)
                 ai[na] = i, anc0[na] = anc[na] = d->hk[i].a, na++;
         if (na)
             r = nl_dbg_anc_in(d, anc, na);

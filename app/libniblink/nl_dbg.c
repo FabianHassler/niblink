@@ -26,6 +26,8 @@ enum { O_R0 = 0, O_ST = 80, O_D1 = 84, O_A = 89, O_B = 105, O_D = 121, O_RS = 13
 #define HELLO_CATCH 1636        /* dbPx - dbCatch (the hello sends dbPx; checked at the start) */
 #define HELLO_BASE 7    /* dbB - dbPx */
 #define HOOKP(d) (((unsigned long)(d)->catchp - 4) & 0xFFFFFUL)   /* dbHook: RTN, NOP4 for a Go */
+#define STUBP(d, i) (((unsigned long)(d)->catchp - 14 - (10 * NL_DBG_HOOKN + 1) + 10UL * (unsigned)(i)) & 0xFFFFFUL)
+                        /* nldbg.a dbHk: hook i's stub (RSTK=C  C=PC  GOTO dbStb), dbStb = dbCatch - 14 */
 #define VEC(d) (NL_MODEL((d)->hp)->id == 'S' ? 0x70520UL : 0x806A0UL)   /* =nlHOOK: Jazz DB's RAM vector */
 #define DB_END 807      /* the engine's end - dbB (dbDATN + the shadow, BSS to its end) */
 
@@ -2510,10 +2512,12 @@ int nl_dbg_rpl_mode(nl_dbg_t *d, int on)
 /* ---- hooks: full-speed stops for Go ----
  * Compiled: GOSBVL =nlHOOK = Jazz DB's RAM vector (GX, HP49G #806A0; SX #70520), anywhere (also in a
  * covered port's copy): for the session the vector is GOVLNG dbHook (dbHook = RTN, NOP4 for a Go: into
- * dbCatch; the stop is after it), its old 7 nibbles back at the end; added to hk[] when hit. Set by the PC: RPL a pointer slot of the started object's streams (the marker, 5
- * nibbles), ML an instruction of one of its code objects (GOSBVL dbHook, 7: no jump into them, the
- * stop is at it); written in only for a Go (the original code runs between). Only pointer slots:
- * an embedded object a case word skips would be skipped as 5 nibbles. */
+ * dbCatch; the stop is after it: 2 RSTK levels), its old 7 nibbles back at the end; added to hk[] when
+ * hit. Set by the PC: RPL a pointer slot of the started object's streams (the marker, 5 nibbles), ML
+ * an instruction of one of its code objects (GOVLNG to its stub, 7: no jump into them, the stop is
+ * at it; 1 RSTK level, also over a compiled one of the started object once known); written in only
+ * for a Go (the original code runs between). Only pointer slots: an embedded object a case word
+ * skips would be skipped as 5 nibbles. */
 #define HOOKN 7
 typedef struct { unsigned long a; long n; } span_t;
 typedef struct {
@@ -2609,6 +2613,22 @@ static void spanchk_f(void *u, unsigned long pc, const nl_ins_t *in)
         s->into = 1;
 }
 
+/* hook i's stub: RSTK=C  C=PC  GOTO dbStb (10 nibbles) */
+static void stub(const nl_dbg_t *d, int i, uint8_t *o)
+{
+    static const uint8_t t[7] = { 0, 6, 8, 1, 0xB, 5, 6 };
+    unsigned long off = ((unsigned long)d->catchp - 14 - (STUBP(d, i) + 7)) & 0xFFF;
+    memcpy(o, t, 7);
+    for (int k = 0; k < 3; k++)
+        o[7 + k] = (uint8_t)(off >> (4 * k) & 15);
+}
+
+/* the jump written over hook i (ML): GOVLNG its stub */
+static int stubjmp(const nl_dbg_t *d, int i, uint8_t *o)
+{
+    return jump(o, 0xD, STUBP(d, i));
+}
+
 /* the vector to dbHook for the session; at the end Jazz's GOVLNG or a return back, else a RTN */
 int nl_dbg_hook_on(nl_dbg_t *d)
 {
@@ -2688,7 +2708,8 @@ int nl_dbg_hook_add(nl_dbg_t *d, unsigned long a, const char **why)
             *why = "too close to another hook (7 nibbles each)";
     if (*why)
         return NL_OK;
-    d->hk[d->nhk].a = a, d->hk[d->nhk].ml = (uint8_t)ml, d->hk[d->nhk].comp = 0, d->hk[d->nhk].hits = 0;
+    d->hk[d->nhk].a = a, d->hk[d->nhk].ml = (uint8_t)ml, d->hk[d->nhk].comp = 0, d->hk[d->nhk].own = 0;
+    d->hk[d->nhk].hits = 0;
     d->nhk++;
     return NL_OK;
 }
@@ -2720,9 +2741,10 @@ static int hgo_back(nl_dbg_t *d, int raw)
     uint8_t hk[HOOKN], now[HOOKN];
     unsigned long m = plevel(d, 0) - P_L0;
     int r = NL_OK, e = d->hp->hperr;
-    jump(hk, 0xF, HOOKP(d));
     for (int i = 0; i < d->fn && !r; i++) {
         int ml = d->fml & 1ULL << i, w = ml ? HOOKN : 5;
+        if (ml)
+            stubjmp(d, d->fh[i], hk);
         r = raw ? nl_read(d->hp, (long)d->fa[i], w, now) : nl_dbg_read(d, (long)d->fa[i], w, now);
         if (r || (ml ? memcmp(now, hk, HOOKN) : get(now, 0, 5) != m))
             continue;
@@ -2750,17 +2772,18 @@ int nl_dbg_hgo(nl_dbg_t *d, int *hit)
 {
     static const uint8_t loop[10] = { 1, 4, 2, 1, 6, 4, 8, 0, 8, 0xC };  /* A=DAT0 A  D0=D0+5  PC=(A) */
     static const uint8_t nop4[4] = { 6, 3, 0, 0 }, rtn[4] = { 0, 1, 0, 0 };
-    uint8_t hk[HOOKN], code[HOOKN], o[HOOKN];
+    uint8_t hk[HOOKN], code[HOOKN], o[HOOKN], sb[10];
     unsigned long fs, fk, pv, m;
     int r;
     *hit = -2;
+    d->hgh = -1;
     if (!d->live || d->bad || d->errn || d->fin)
         return err(d, NL_ERR, "go: not now (the RPL state is lost, an error is pending or the program finished)");
     for (int k = 0; k < 8; k++) {               /* not on or inside a set hook: its code runs first */
         unsigned long at = d->rpl ? d->r.d0 : d->r.pc;
         int in = 0;
         for (int i = 0; i < d->nhk; i++)
-            in |= !d->hk[i].comp && (d->hk[i].ml ? !d->rpl && at - d->hk[i].a < HOOKN : d->rpl && at == d->hk[i].a);
+            in |= (!d->hk[i].comp || d->hk[i].own) && (d->hk[i].ml ? !d->rpl && at - d->hk[i].a < HOOKN : d->rpl && at == d->hk[i].a);
         if (!in)
             break;
         if ((r = d->rpl ? nl_dbg_rpl_into(d) : nl_dbg_into(d)))
@@ -2775,22 +2798,27 @@ int nl_dbg_hgo(nl_dbg_t *d, int *hit)
     if (!d->prb && (r = probe_init(d)))
         return r;
     m = plevel(d, 0) - P_L0;
-    jump(hk, 0xF, HOOKP(d));
     d->fn = 0, d->fml = 0;
     for (int i = 0; i < d->nhk; i++) {          /* the set hooks in (their originals kept) */
-        if (d->hk[i].comp)
+        if (d->hk[i].comp && !d->hk[i].own)
             continue;
         int w = d->hk[i].ml ? HOOKN : 5;
         if ((r = nl_dbg_read(d, (long)d->hk[i].a, w, o)))
             return r;
-        d->fa[d->fn] = d->hk[i].a;
+        d->fa[d->fn] = d->hk[i].a, d->fh[d->fn] = i;
         d->fk[d->fn] = (unsigned long)get(o, 0, 5) | (w == HOOKN ? (unsigned long)get(o, 5, 2) << 20 : 0);
         d->fml |= (unsigned long long)d->hk[i].ml << d->fn;
         d->fn++;
     }
-    d->fa[d->fn] = fs, d->fk[d->fn++] = fk;     /* and the finish slot */
-    for (int i = 0; i < d->fn && !r; i++)
-        r = d->fml & 1ULL << i ? wq(d, (long)d->fa[i], hk, HOOKN) : wr5(d, d->fa[i], m);
+    d->fa[d->fn] = fs, d->fh[d->fn] = -1, d->fk[d->fn++] = fk;     /* and the finish slot */
+    for (int i = 0; i < d->fn && !r; i++)       /* ML: the stub, then the jump to it */
+        if (d->fml & 1ULL << i) {
+            stub(d, d->fh[i], sb);
+            stubjmp(d, d->fh[i], hk);
+            if (!(r = wq(d, (long)STUBP(d, d->fh[i]), sb, 10)))
+                r = wq(d, (long)d->fa[i], hk, HOOKN);
+        } else
+            r = wr5(d, d->fa[i], m);
     if (r || (r = wq(d, (long)HOOKP(d), nop4, 4)))     /* dbHook armed */
         return r;
     int own0 = rown(d);
@@ -2810,10 +2838,14 @@ int nl_dbg_hgo(nl_dbg_t *d, int *hit)
         return r;
     }
     nl_regs_t t;
-    unpack(&t, d->hb, 0);                       /* as saved: a hook = C.A, then its return */
-    int h = -1, slot = -1;
-    for (int i = 0; i < d->nhk; i++)
-        if (d->hk[i].ml && t.rstk[1] == ((d->hk[i].a + HOOKN) & M20))
+    unpack(&t, d->hb, 0);                       /* as saved: a hook = C.A (then its return: the vector's) */
+    int h = -1, slot = -1, sh = 0;
+    unsigned long sc = (unsigned long)(t.c & M20) - STUBP(d, 0) - 6;
+    for (int i = 0; i < d->fn; i++)             /* a stub's: C.A = the stub + 6, D0 at it */
+        if (d->fml & 1ULL << i && sc == STUBP(d, d->fh[i]) - STUBP(d, 0))
+            h = d->fh[i], sh = 1;
+    for (int i = 0; h < 0 && i < d->nhk; i++)  /* the vector's (2 levels) */
+        if (d->hk[i].comp && t.rstk[1] == ((d->hk[i].a + HOOKN) & M20))
             h = i;
     for (int i = 0; h < 0 && i < d->nhk; i++)
         if (!d->hk[i].ml && (t.c & M20) == ((d->hk[i].a + 5) & M20))
@@ -2825,18 +2857,30 @@ int nl_dbg_hgo(nl_dbg_t *d, int *hit)
         jump(vc, 0xF, VEC(d));
         if ((r = nl_dbg_read_nc(d, (long)a, HOOKN, at)))
             return r;
-        if (!memcmp(at, vc, HOOKN)) {
-            d->hk[d->nhk].a = a, d->hk[d->nhk].ml = 1, d->hk[d->nhk].comp = 1, d->hk[d->nhk].hits = 0;
+        if (!memcmp(at, vc, HOOKN)) {           /* own: in the started object (later Gos: its stub) */
+            const char *why = NULL;
+            int own = hook_in(d, d->sob, a, &why, &r) == 1 && !why;
+            if (r)
+                return r;
+            d->hk[d->nhk].a = a, d->hk[d->nhk].ml = 1, d->hk[d->nhk].comp = 1, d->hk[d->nhk].own = (uint8_t)own;
+            d->hk[d->nhk].hits = 0;
             h = d->nhk++;
         }
     }
     if (h < 0 && (t.c & M20) == ((fs + 5) & M20))
         slot = 1;
     d->rsfull = 0;
-    if (h >= 0 && d->hk[h].ml) {                /* xrun took level 1 as C.A: the return next */
-        d->rsfull = t.rstk[7] != 0;             /* 8 levels with the hook's 2: deeper ones may be lost */
-        memmove(d->r.rstk, d->r.rstk + 1, 7 * sizeof *d->r.rstk);
-        d->r.rstk[7] = 0;
+    if (h >= 0 && d->hk[h].ml) {                /* xrun took level 1 as C.A */
+        d->rsfull = t.rstk[7] != 0;             /* 8 levels with the hook's: deeper ones may be lost */
+        if (sh) {                               /* D0 in the stub */
+            uint8_t v[5];
+            if ((r = nl_dbg_read_nc(d, (long)(t.c & M20), 5, v)))
+                return r;
+            d->r.d0 = (unsigned long)get(v, 0, 5);
+        } else {                                /* the vector's: the return next */
+            memmove(d->r.rstk, d->r.rstk + 1, 7 * sizeof *d->r.rstk);
+            d->r.rstk[7] = 0;
+        }
         d->r.pc = d->hk[h].comp ? (d->hk[h].a + HOOKN) & M20 : d->hk[h].a;
         d->rpl = 0;
     } else if (h >= 0 || slot > 0) {            /* a marker: RPL at the inner loop, I = the slot */
@@ -2853,7 +2897,7 @@ int nl_dbg_hgo(nl_dbg_t *d, int *hit)
     int dep = rown(d);
     d->rjunk = dep > own0 ? dep - own0 : 0;
     if (h >= 0)
-        d->hk[h].hits++;
+        d->hk[h].hits++, d->hgh = h, d->hga = d->hk[h].a;
     *hit = h;
     return wq(d, (long)HOOKP(d), rtn, 2);       /* dbHook a no-op again */
 }
@@ -2864,6 +2908,16 @@ int nl_dbg_hgo_end(nl_dbg_t *d)
     int r = NL_OK;
     if (d->fn && !(r = fin_slot(d, &fs)))       /* (the finish slot where it is now) */
         d->fa[d->fn - 1] = fs;
+    for (int i = 0; i + 1 < d->fn; i++)         /* the hooks where they are now (anchors: a GC moved them) */
+        d->fa[i] = d->hk[d->fh[i]].a;
+    if (d->hgh >= 0 && d->hk[d->hgh].a != d->hga) {     /* the stop too */
+        unsigned long dl = d->hk[d->hgh].a - d->hga;
+        if (d->rpl)
+            d->r.d0 = (d->r.d0 + dl) & M20;
+        else
+            d->r.pc = (d->r.pc + dl) & M20;
+        d->hga = d->hk[d->hgh].a;
+    }
     if (!r)
         r = hgo_back(d, 0);
     if (!r && d->rpl && !d->fin)

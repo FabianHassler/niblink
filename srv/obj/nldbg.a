@@ -83,6 +83,17 @@ dbPC0	LC(5)	(dbCC)+2-(dbPC0)
 	D0=C
 	GOTO	dbCatch
 
+* Hook stubs: one per hook (nl_dbg.c NL_DBG_HOOKN), written by the PC for a
+* Go: RSTK=C  C=PC  GOTO dbStb (10 nibbles); the hook is GOVLNG stub (no
+* return address: 1 RSTK level). The last nibble: the last stub's D0 spills.
+dbHk	BSS	10*32+1
+
+* dbStb: from stub n, C.A = stub n + 6 (C.A on RSTK): D0 to the stub's last 5
+* nibbles (its GOTO ran), C.A = stub n + 6 to the block's C.A (via dbMark).
+dbStb	CD0EX
+	DAT0=C	A
+	GOTO	dbMark
+
 * dbHook: the user's GOSBVL =nlHOOK, redirected here by the PC: RTN (a no-op)
 * outside a Go; for a Go the PC writes NOP4 (6300) over it: on into dbCatch
 * (the hook's return = where it was, then C.A: 2 RSTK levels).
