@@ -3044,6 +3044,16 @@ static void do_dbg(const wreq_t *q)
             pb_a(&b, 0x0797B);
             pb_a(&b, 0x0712A);
             pb_a(&b, RA(0x18C92));
+        } else {                            /* level 1; an ID there is EVAL's name: @ ?SKIP SETNONEXTERR,
+                                               its variable's object (as Debug a variable), the ID taken */
+            SDL_LockMutex(W.mu);
+            int id1 = W.depth > 0 && W.stack[0].prolog == 0x02E48;
+            SDL_UnlockMutex(W.mu);
+            if (id1) {
+                pb_a(&b, 0x0797B);
+                pb_a(&b, 0x0712A);
+                pb_a(&b, RA(0x18C92));
+            }
         }
         setst(0, "starting the debugger ...");
         wake_ui();

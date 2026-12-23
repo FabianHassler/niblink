@@ -20,6 +20,8 @@ static const struct { int baud, code; } bau[] = {
 static int fail(nl_t *hp, int code, const char *fmt, ...)
 {
     va_list ap;
+    if (code == NL_EPROTO)
+        hp->dirty = 1;      /* a garbled reply: the HP may still be sending; the next command waits for the quiet */
     va_start(ap, fmt);
     vsnprintf(hp->msg, NL_MSGLEN, fmt, ap);
     va_end(ap);
@@ -462,6 +464,22 @@ again:
     r = recv_n(hp, &st, 1, timeout);
     while (!r && (st == '!' || st == '?'))
         r = recv_n(hp, &st, 1, timeout);
+    {   /* tests: NL_GARBLE names a file; once it exists, the N-th status byte from then on is garbled
+           (N: the number in the file, default 1), and the file goes */
+        static const char *gf;
+        static int gi, left;
+        FILE *f;
+        if (!gi++)
+            gf = getenv("NL_GARBLE");
+        if (!r && gf && !left && (f = fopen(gf, "r"))) {
+            if (fscanf(f, "%d", &left) != 1 || left < 1)
+                left = 1;
+            fclose(f);
+            remove(gf);
+        }
+        if (!r && left && !--left)
+            st ^= 0x20;
+    }
     if (r == NL_ETIMEOUT)
         hp->late = 1;
     if (r)

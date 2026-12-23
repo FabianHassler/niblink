@@ -298,7 +298,7 @@ If something fails, the status line says where it stopped and how much was resto
 <!-- help: DEBUG -->
 ### Starting a session
 The debugger runs an object on the HP one step at a time, in machine code (ML) or System RPL. Start it in one of these ways:
-• Right click stack level 1 > Debug (EVAL), or Stack > Debug 1 (EVAL). This works for any object and starts it as EVAL would: a code object at its body, others at their prolog.
+• Right click stack level 1 > Debug (EVAL), or Stack > Debug 1 (EVAL). This works for any object and starts it as EVAL would: a code object at its body, a name ('PRG') at the object stored under it (as Debug a variable; the name is taken from the stack), others at their prolog.
 • Right click a variable > Debug. It runs in place, and the variable is not changed. A variable that holds a ROMPTR starts at its command.
 • Right click a library in a port > Debug a command ..., pick a command, then double click or click Debug. It starts as its object. A command of a covered port runs a copy.
 • With no session, type a ROM word in the Debugger window's Debug a ROM word field and press Enter or Debug. It can be an entry (xSIN), a User command (SIN), =NAME or #addr. A secondary starts in RPL mode. Machine code with no object around it is refused: use Break and Run there.
