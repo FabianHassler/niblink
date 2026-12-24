@@ -6,8 +6,8 @@
 # equs (the project's own model EQUs as EQU lines, below).
 #   gx  SupRomEntr.a                                      HPHP48-X
 #   sx  SupRomEntr.a without its GX block (=BANKMTHDS on)  HPHP48-X
-#   49  entries.49.a next to this file: only the names the compilers emit; all others from
-#       the project's gentries.49.a                       HPHP49-X
+#   49  suprom.49.a next to this file: only the names the compilers emit; all others from
+#       the project's entries.49.a                       HPHP49-X
 # A project's own models: a .hpmodels file in SRC's directory or above, one line per model:
 #   NAME  BASE  EQU=VALUE ...     (BASE gx, sx or 49; e.g. "gxl gx fLITE=1")
 # Every EQU named in the file is 0 in the other builds, so the source can test it always.
@@ -47,7 +47,7 @@ hp_model() {
   case $_m in
     gx) ;;
     sx) fsx=1; sed '/^=BANKMTHDS[[:space:]]/,$d' "$entries" > "$2/SupRomEntr.sx.a"; entries=$2/SupRomEntr.sx.a;;
-    49) f49=1 hdr=HPHP49-X entries=$here/entries.49.a;;
+    49) f49=1 hdr=HPHP49-X entries=$here/suprom.49.a;;
     *) echo "unknown model $_m (gx, sx, 49${_f:+, $_f})" >&2; return 1;;
   esac
 }

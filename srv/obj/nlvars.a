@@ -3,7 +3,7 @@
 *		( --> $table )
 **********************************************************************
 * Sent with P, run with E (EVAL pops it). One pass over the link chain
-* (Hack's VARS): sizes come from the distance between neighbours (the
+* (Hack's VARS): sizes come from the distance between neighbors (the
 * newest variable's end is the directory's end: one SKIPOB at the root).
 * Allocates all free RAM but 512 nibbles once, shrinks it (Clean$R0) and
 * leaves a string (the table) on level 1; its content size and address are
@@ -31,61 +31,61 @@
 * D free nibbles between the table and the frames, D1 table pointer.
 **********************************************************************
 	IFNZ	fSX
-	INCLUDE	gentries.sx.a
+	INCLUDE	entries.sx.a
 	ENDIF
 	IFNZ	f49
-	INCLUDE	gentries.49.a
+	INCLUDE	entries.49.a
 	ENDIF
 	IFZER	(fSX)+(f49)
-	INCLUDE	gentries.a
+	INCLUDE	entries.a
 	ENDIF
 	GOSBVL	=SAVPTR
 	CD1EX
-	R4=C				stack pointer (for the stack mode)
+	R4=C			stack pointer (for the stack mode)
 	GOSBVL	=ROOM
-	LA(5)	512+10			block = ROOM - 512 >= 10: the header
-	C=C-A	A			  fits and D (block - 10) cannot wrap
+	LA(5)	512+10		block = ROOM - 512 >= 10: the header
+	C=C-A	A		  fits and D (block - 10) cannot wrap
 	GOC	vFull
 	C=C+CON	A,10
-	GOSBVL	=GETTEMP		D0 = block, C = nibbles
+	GOSBVL	=GETTEMP	D0 = block, C = nibbles
 	D=C	A
 	AD0EX
 	R0=A
 	D1=A
 	A=A+C	A
-	R2=A				frame stack top
+	R2=A			frame stack top
 	LC(5)	=DOCSTR
 	DAT1=C	A
 	D1=D1+	5
 	C=D	A
 	C=C-CON	A,5
-	DAT1=C	A			length (counts itself)
+	DAT1=C	A		length (counts itself)
 	D1=D1+	5
 	D=D-CON	A,10
-	LC(5)	#ABCDE			flags (patched)
+	LC(5)	#ABCDE		flags (`patched`)
 	ST=C
 	?ST=0	5
 	GOYES	vVars
 	GOTO	vsLev
-vVars		LC(5)	#9ABCD			root cell (patched)
+vVars	LC(5)	#9ABCD		root cell (`patched`)
 	D0=C
-	A=DAT0	A			root directory
+	A=DAT0	A		root directory
 	ST=1	6
-vEnter	GOSBVL	=FNDLOPTR		D0 = offset field (HOME has library records before it)
+vEnter	GOSBVL	=FNDLOPTR	D0 = offset field (HOME has library records before it)
 	C=DAT0	A
-	?C#0	A			0 = empty directory
+	?C#0	A		0 = empty directory
 	GOYES	vSome
 	GOTO	vEnd
 vFull	GOVLNG	=GPMEMERR
 vSome	AD0EX
-	A=A+C	A			newest name field
+	A=A+C	A		newest name field
 	D0=A
 	?ST=0	6
 	GOYES	vVar
-	R4=A				root: the end of the directory = the end of the newest
-	C=0	A			variable's object (one SKIPOB)
+	R4=A			root: the end of the directory = the end of the newest
+	C=0	A		variable's object (one SKIPOB)
 	C=DAT0	B
-	?C=0	B			null name: no second length byte
+	?C=0	B		null name: no second length byte
 	GOYES	vR0
 	C=C+C	A
 	C=C+CON	A,2
@@ -98,7 +98,7 @@ vR0	C=C+CON	A,2
 	A=R4
 	D0=A
 vVar	C=0	A
-	C=DAT0	B			n
+	C=DAT0	B		n
 	?C#0	B
 	GOYES	vNm
 	?ST=1	2
@@ -107,23 +107,23 @@ vVar	C=0	A
 vHid	ST=1	4
 vNm	AD0EX
 	R4=A
-	D0=A				D0 = N
+	D0=A			D0 = N
 	C=C+C	A
-	B=C	A			2n
-	C=C+CON	A,14			+ n, prolog, size, crc
+	B=C	A		2n
+	C=C+CON	A,14		+ n, prolog, size, crc
 	D=D-C	A
 	GOC	vFull
 	C=B	A
 	C=C+CON	A,2
-	GOSBVL	=MOVEDOWN		n + name
-	?B=0	A			null name: one length byte only
+	GOSBVL	=MOVEDOWN	n + name
+	?B=0	A		null name: one length byte only
 	GOYES	vObj
 	D0=D0+	2
 vObj	AD0EX
-	R1=A				object
+	R1=A			object
 	D0=A
 	C=R3
-	C=C-A	A			size
+	C=C-A	A		size
 	B=C	A
 	?ST=0	4
 	GOYES	vNH
@@ -138,8 +138,8 @@ vNH	A=DAT0	A
 	GOYES	vNoCrc
 	CD1EX
 	RSTK=C
-	GOSBVL	=DisableIntr		an interrupt's reads would go into
-	A=R1				  the CRC too (DisableIntr: C.A D0)
+	GOSBVL	=DisableIntr	an interrupt's reads would go into
+	A=R1			  the CRC too (DisableIntr: C.A D0)
 	D0=A
 	D1=(5)	#00104
 	C=0	A
@@ -149,8 +149,8 @@ vCrc	C=C-CON	A,16
 	GOC	vCr2
 	A=DAT0	W
 	D0=D0+	16
-	GONC	vCrc
-vCr2	P=C	0			rest = 0..15 nibbles
+	GONC	vCrc		`= GOTO`
+vCr2	P=C	0		rest = 0..15 nibbles
 	P=P-1
 	GOC	vCr4
 	A=DAT0	WP
@@ -169,7 +169,7 @@ vNoCrc	?ST=0	0
 	LC(5)	=DORRP
 	?A#C	A
 	GOYES	vNext
-	C=R2				subdirectory: push N and ST
+	C=R2			subdirectory: push N and ST
 	C=C-CON	A,8
 	R2=C
 	D0=C
@@ -184,7 +184,7 @@ vNoCrc	?ST=0	0
 	ST=0	6
 	A=R1
 	GOTO	vEnter
-vPop	A=R2				pop
+vPop	A=R2			pop
 	D0=A
 	A=DAT0	A
 	R4=A
@@ -214,7 +214,7 @@ vEnd	D=D-CON	A,5
 	?ST=0	6
 	GOYES	vPop
 vDone	AD1EX
-	GOSBVL	=Clean$R0		string length, shrink
+	GOSBVL	=Clean$R0	string length, shrink
 	A=R0
 	D0=A
 	D0=D0+	5
@@ -244,8 +244,8 @@ vsLev	A=R4			level pointer
 	GOSBVL	=SAFESKIPOB
 	CD0EX
 	GONC	vsOk
-	C=B	A			corrupt: size 0
+	C=B	A		corrupt: size 0
 vsOk	C=C-B	A
 	DAT1=C	A
 	D1=D1+	5
-	GONC	vsLev		= GOTO: no carry from D1 (RAM)
+	GONC	vsLev		`= GOTO`: no carry from D1 (RAM)

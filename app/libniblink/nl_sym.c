@@ -83,7 +83,7 @@ int nl_syms_load(nl_syms_t *s, const char *path)
         if (!l1 || strchr("#*;", *t1))
             continue;
         if (l2 == 3 && !strncmp(t2, "EQU", 3) && l3 > 1 && *t3 == '#' && hexval(t3 + 1, l3 - 1, &a)) {
-            char k = '-';                   /* sasm: =NAME EQU #addr [* class kind] (gentries.a) */
+            char k = '-';                   /* sasm: =NAME EQU #addr [* class kind] (entries.a) */
             const char *t;
             for (int l; (l = tok(&p, &t)) > 0; )
                 if (l == 2 && !strncmp(t, "ml", 2)) k = 'm';

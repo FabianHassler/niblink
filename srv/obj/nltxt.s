@@ -5,13 +5,13 @@
 * after, an error too (then raised again).
 ASSEMBLE
 	IFNZ	fSX
-	INCLUDE	gentries.sx.a
+	INCLUDE	entries.sx.a
 	ENDIF
 	IFNZ	f49
-	INCLUDE	gentries.49.a
+	INCLUDE	entries.49.a
 	ENDIF
 	IFZER	(fSX)+(f49)
-	INCLUDE	gentries.a
+	INCLUDE	entries.a
 	ENDIF
 RPL
 ::

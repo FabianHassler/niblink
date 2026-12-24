@@ -4,7 +4,7 @@
 # Prints the code object as hex nibbles (memory order); out.hp: also an HP binary (HPHP48-X
 # header; 49: HPHP49-X). The source holds only the ML body; the DOCODE prolog and length are
 # added here. Supported entries are included automatically; unsupported ones come from the
-# project's gentries.a, INCLUDEd by the source. -m: the model (hpmodel.sh), default gx.
+# project's entries.a, INCLUDEd by the source. -m: the model (hpmodel.sh), default gx.
 set -e
 here=$(cd "$(dirname "$0")" && pwd -P)
 . "$here/hpmodel.sh"

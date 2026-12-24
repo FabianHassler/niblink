@@ -1,0 +1,30 @@
+# The debugger engine's layout as nl_dbg.c needs it: NAME EXPRESSION comment (srv/build/hpoffs
+# writes nldbg.h from it).  Offsets from dbCatch (the address the hello gives, less HELLO_CATCH).
+HELLO_CATCH (dbPx)-(dbCatch) dbPx - dbCatch: the hello sends dbPx
+HELLO_BASE (dbB)-(dbPx) dbB (the register block) - dbPx
+CATCH_MARK (dbMark)-(dbCatch) dbMark - dbCatch
+CATCH_SAVE (dbSave)-(dbCatch) dbSave - dbCatch
+CATCH_HOOK (dbCatch)-(dbHookA) dbCatch - dbHook (RTN, NOP4 for a Go)
+CATCH_STB (dbCatch)-(dbStb) dbCatch - dbStb
+CATCH_HK (dbCatch)-(dbHk) dbCatch - dbHk (the hook stubs, 10 nibbles each)
+DB_HK_SIZE (dbStb)-(dbHk) the stubs' room: 10 * NL_DBG_HOOKN + 1
+DB_END (dbEnd)-(dbB) the engine's end - dbB
+# the register block (nibble offsets from dbB)
+DB_BLKN dbBLKN its size (NL_DBG_BLKN)
+O_R0 oR0 R0 .. R4 (16 each)
+O_ST oST ST
+O_D1 oD1 D1
+O_A oA A
+O_B oB B
+O_D oD D
+O_RS oRS RSTK level 8 .. level 1
+O_C oC C
+O_D0 oD0 D0
+O_PC oPC PC
+O_P oP P
+O_CY oCY carry
+O_MD oMD mode
+O_HS oHS HST
+O_XB (dbT)+16-(dbB) the PC's buffer, after the trampoline
+O_CTX oCTX the entry D1 B D D0 Abort restores
+P_BASE oPRB the probe

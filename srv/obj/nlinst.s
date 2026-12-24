@@ -6,9 +6,9 @@
 * config is the usual :: # lib TOSRRP ; (the config itself is never run).
 ASSEMBLE
 	IFNZ	fSX
-	INCLUDE	gentries.sx.a
+	INCLUDE	entries.sx.a
 	ELSE
-	INCLUDE	gentries.a
+	INCLUDE	entries.a
 	ENDIF
 RPL
 ::
@@ -24,7 +24,7 @@ RPL
 	A=DAT0	X		A[A]=LID
 	CD0EX
 	C=C-B	A
-	R0=C	A		R0[A]=offset to LID
+	R0=C			R0[A]=offset to LID
 	GOVLNG	=Push2#aLoop	Push R0[A] A[A]
   ENDCODE
   ROT COERCE			( #off #lid #port )

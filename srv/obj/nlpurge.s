@@ -7,9 +7,9 @@
 * step runs from TEMPOB (TOTEMPOB COLA_EVAL), so even the running NIBLINK could be purged.
 ASSEMBLE
 	IFNZ	fSX
-	INCLUDE	gentries.sx.a
+	INCLUDE	entries.sx.a
 	ELSE
-	INCLUDE	gentries.a
+	INCLUDE	entries.a
 	ENDIF
 RPL
 ::
@@ -25,7 +25,7 @@ pgnext	C=C-1	X
 	GOC	pgfail
 	A=DAT0	A
 	IFNZ	fSX
-	D0=D0+	8			SX slot: lib(3) address(5)
+	D0=D0+	8		SX slot: lib(3) address(5)
 	ELSE
 	D0=D0+	16
 	ENDIF
@@ -51,18 +51,22 @@ pgfound
 	R0=C
 	GOVLNG	=Push#TLoop	( --> #port TRUE )
 **********************************************************************
-* Name:		pggetport
-* Description:	port number of a library by its address
-* Entry:	A[A] = library address, C[A] = access entry (GX; 0 = not covered)
-* Exit:		C[A] = port, -1 for a ROM library
-* Uses:		A[A] C[W] D[A] D0 P CRY
+* Name:   pggetport
+* Entry:  A[A] = ->lib (library address)
+*         C[A] = access (entry, GX; 0 = not covered)
+*         P = 0
+* Exit:   C[A] = port (-1 for a ROM library)
+* Uses:   C D[A] D0 CRY
+*
+* Description:
+* port number of a library by its address
 **********************************************************************
 pggetport
 	IFZER	fSX
 	?C=0	A
 	GOYES	pgp1
 	P=	4
-	PC=C
+	PC=C			`jump: =ACCESSPort` (its port's vector)
 	ENDIF
 pgp1	C=0	A
 	C=C-1	A
@@ -81,7 +85,7 @@ pgp1	C=0	A
 	?A<C	A		  (HACK's -1 below it made port 1 ROM)
 	GOYES	pggotport
 	D=D+1	A		port++
-	GONC	pggotport
+	GONC	pggotport	`= GOTO` carry clear by D=D+1 A
 	ELSE
 	D0=(5)	=CTAB_STAT1
 	C=DAT0	S

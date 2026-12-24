@@ -12,13 +12,13 @@
 *	= swap blocks ->Name1 ->Name2 ->LinkN+5
 ASSEMBLE
 	IFNZ	fSX
-	INCLUDE	gentries.sx.a
+	INCLUDE	entries.sx.a
 	ENDIF
 	IFNZ	f49
-	INCLUDE	gentries.49.a
+	INCLUDE	entries.49.a
 	ENDIF
 	IFZER	(fSX)+(f49)
-	INCLUDE	gentries.a
+	INCLUDE	entries.a
 	ENDIF
 RPL
 ::
@@ -38,14 +38,14 @@ RPL
 **********************************************************************
 	GOSBVL	=PopASavptr
 	A=A+CON	A,10
-	R3=A				->id1 body (done above: skipped first)
+	R3=A			->id1 body (done above: skipped first)
 	GOSUB	ordCtx
-	B=A	A			B[A]=->context
+	B=A	A		B[A]=->context
 	GOSBVL	=FNDLOPTR
 	A=DAT0	A
 	CD0EX
 	C=C+A	A
-	R4=C				->next = ->lastram name
+	R4=C			->next = ->lastram name
 	D0=(5)	=AVMEM
 	A=DAT0	A
 	C=A	A
@@ -55,16 +55,16 @@ RPL
 	LC(5)	32
 	A=A-C	A
 	GONC	ordBuf
-	A=0	A			no room: no buffer
+	A=0	A		no room: no buffer
 ordBuf	R2=A
 	LC(1)	#F
-	GOSUB	ordInit			ON-C off
-	GONC	ordLoop		= GOTO: carry clear by ordInit
-ordExit	GOSUB	ordOn			ON-C on
+	GOSUB	ordInit		ON-C off
+	GONC	ordLoop		`= GOTO` carry clear by ordInit
+ordExit	GOSUB	ordOn		ON-C on
 	GOVLNG	=GETPTRLOOP
 ordErr	GOSUB	ordOn
-	LC(5)	#106			Invalid Syntax
-	GOVLNG	=GPErrjmpC		GETPTR, then the error (a GOVLNG stub on the 49)
+	LC(5)	#106		Invalid Syntax
+	GOVLNG	=GPErrjmpC	GETPTR, then the error (a GOVLNG stub on the 49)
 * A[A] = ->context
 ordCtx	D0=(5)	=CONTEXT
 	A=DAT0	A
@@ -83,31 +83,31 @@ ordLoop	GOSBVL	=chk_attn
 	A=DAT0	A
 	LC(5)	=SEMI
 	?A=C	A
-	GOYES	ordExit			end of the list
+	GOYES	ordExit		end of the list
 	LC(5)	=DOIDNT
 	?A#C	A
 	GOYES	ordErr
 	D0=D0+	5
 	AD0EX
 	R3=A
-	R0=A				id>var: R0 = ->id body
+	R0=A			id>var: R0 = ->id body
 	GOSUB	ordCtx
-	R1=A				R1 = ->context
-	GOSBVL	=id>var			D[A] = ->Name1 D0 = ->Ob1
+	R1=A			R1 = ->context
+	GOSBVL	=id>var		D[A] = ->Name1 D0 = ->Ob1
 	GOC	ordErr
 	GOSBVL	=SKIPOB
 	D0=D0+	5
 	C=D	A
-	CD0EX				D0 = ->Name1 C[A] = ->Name2
+	CD0EX			D0 = ->Name1 C[A] = ->Name2
 	D1=C
 	A=R4
 	?C>=A	A
 	GOYES	ordSpc
-	C=A-C	A			nibbles2 = next-Name2
+	C=A-C	A		nibbles2 = next-Name2
 	AD0EX
 	D0=A
 	A=A+C	A
-	R4=A.F	A			->next' = ->Name1 + nibbles2
+	R4=A.F	A		->next' = ->Name1 + nibbles2
 	GOSUB	BLKSWAP+
 	GOTO	ordLoop
 * ->Name2 = ->next: already in place, ->next = ->Name1; ->Name2 > ->next: a name twice, keep
@@ -123,17 +123,17 @@ BLKSWAP+
 	?C=0	A
 	RTNYES
 	AD1EX
-	B=A	A			B[A] = ->block2
+	B=A	A		B[A] = ->block2
 	R0=A
 	RSTK=C
 	C=C+A	A
-	R1=C				R1[A] = ->block2tail
-	AD0EX				A[A] = ->block1
+	R1=C			R1[A] = ->block2tail
+	AD0EX			A[A] = ->block1
 	C=R0
 	C=C-A	A
 	C=-C	A
-	D0=C				D0 = -nibbles1
-	C=RSTK				C[A] = nibbles2
+	D0=C			D0 = -nibbles1
+	C=RSTK			C[A] = nibbles2
 	GOSBVL	=PTRADJUST2
 	D0=A
 	A=B	A
@@ -143,67 +143,67 @@ BLKSWAP+
 * Swap contiguous blocks in place: D0 = ->block1, D1 = ->block2 (higher), C[A] = nibbles2.
 * The smaller block goes through the buffer when it fits, else equal-size swaps (ORD).
 **********************************************************************
-BLKSWAP	B=C	A			B[A] = nibbles2
+BLKSWAP	B=C	A		B[A] = nibbles2
 bsLoop	?B=0	A
 	RTNYES
 	AD0EX
 	D0=A
 	CD1EX
 	D1=C
-	C=C-A	A			C[A] = nibbles1
+	C=C-A	A		C[A] = nibbles1
 	?C=0	A
 	RTNYES
 	?C>=B	A
 	GOYES	bsUp
 	A=R2
 	?C<A	A
-	GOYES	bsBuf1			nibbles1 fits the buffer
+	GOYES	bsBuf1		nibbles1 fits the buffer
 	B=B-C	A
 	GOSUB	BLKswap
-	GONC	bsLoop		= GOTO: carry clear by BLKswap
+	GONC	bsLoop		`= GOTO` carry clear by BLKswap
 bsUp	A=R2
 	?B<A	A
-	GOYES	bsBuf2			nibbles2 fits the buffer
+	GOYES	bsBuf2		nibbles2 fits the buffer
 	C=B	A
 	GOSUB	BLKswap
-	CD1EX				D1 back
-	C=C-B	A
+	CD1EX			D1 back
+	C=C-B	A		`no wrap` (D1 + B = block2's end, in RAM)
 	CD1EX
-	GONC	bsLoop
+	GONC	bsLoop		`= GOTO` carry clear by C=C-B
 * block1 to the buffer, block2 down, block1 behind it
-bsBuf1	R0=C				R0[A] = nibbles1
+bsBuf1	R0=C			R0[A] = nibbles1
 	CD0EX
-	R1=C				R1[A] = ->block1
+	R1=C			R1[A] = ->block1
 	D0=C
 	GOSUB	bsAdr1
-	GOSUB	bsMvR			D0 = ->block2
+	GOSUB	bsMvR		D0 = ->block2
 	A=R1
 	D1=A
-	GOSUB	bsMvB			D1 = ->block2tail'
+	GOSUB	bsMvB		D1 = ->block2tail'
 	GOSUB	bsAdr0
-bsMvR	C=R0				move nibbles1
+bsMvR	C=R0			move nibbles1
 	GOVLNG	=MOVEDOWN
 * block2 to the buffer, block1 up, block2 in front of it
-bsBuf2	R0=C				R0[A] = nibbles1
+bsBuf2	R0=C			R0[A] = nibbles1
 	CD1EX
-	R1=C				R1[A] = ->block2
+	R1=C			R1[A] = ->block2
 	D0=C
 	GOSUB	bsAdr1
-	GOSUB	bsMvB			D0 = ->block2tail
+	GOSUB	bsMvB		D0 = ->block2tail
 	C=R1
-	CD0EX				D0 = ->block2
-	D1=C				D1 = ->block1tail'
+	CD0EX			D0 = ->block2
+	D1=C			D1 = ->block1tail'
 	C=R0
-	GOSBVL	=MOVEUP			D0 = ->block1
+	GOSBVL	=MOVEUP		D0 = ->block1
 	CD0EX
-	D1=C				D1 = ->block1
-	GOSUB	bsAdr0			D0 = ->buffer
-bsMvB	C=B	A			move nibbles2
+	D1=C			D1 = ->block1
+	GOSUB	bsAdr0		D0 = ->buffer
+bsMvB	C=B	A		move nibbles2
 	GOVLNG	=MOVEDOWN
 **********************************************************************
-* Name:		bsAdr0
-* Exit:		D0 = C[A] = ->buffer (bsAdr1: D1)
-* Uses:		C[A] D0 CRY
+* Name:   bsAdr0
+* Exit:   D0 = C[A] = ->buffer (bsAdr1: D1)
+* Uses:   C[A] D0 CRY
 **********************************************************************
 bsAdr0	D0=(5)	=RSKTOP
 	C=DAT0	A
@@ -217,15 +217,16 @@ bsAdr1	D1=(5)	=RSKTOP
 	D1=C
 	RTN
 **********************************************************************
-* Name:		BLKswap
-* Entry:	D0 = ->blk1, D1 = ->blk2, C[A] = nibbles
-* Exit:		D0, D1 behind the blocks, CC, P = 0
-* Uses:		A[W] C[W] D[A] D0 D1 P CRY
+* Name:   BLKswap
+* Entry:  D0 = ->blk1, D1 = ->blk2, C[A] = n (nibbles)
+* Exit:   D0 = D0 + n, D1 = D1 + n (behind the blocks)
+*         CC, P = 0
+* Uses:   A C D[A] D0 D1 P CRY
 **********************************************************************
 BLKswap	C=C-1	A
 	GOC	bwDone
 	P=C	0
-	CSR	A			words
+	CSR	A		words
 	D=C	A
 	D=D-1	A
 	GOC	bwLast

@@ -20,13 +20,13 @@
 * leaves #02753 on top; view 2 goes back to the caller's bank at once (NIBLINK calls into it).
 ASSEMBLE
 	IFNZ	fSX
-	INCLUDE	gentries.sx.a
+	INCLUDE	entries.sx.a
 	ENDIF
 	IFNZ	f49
-	INCLUDE	gentries.49.a
+	INCLUDE	entries.49.a
 	ENDIF
 	IFZER	(fSX)+(f49)
-	INCLUDE	gentries.a
+	INCLUDE	entries.a
 	ENDIF
 RPL
 ::
@@ -72,10 +72,13 @@ nkXmod	AD1EX			(A: the frame's level, the top)
 	LA(5)	2		2: XModem
 	GOVLNG	=PUSH#ALOOP
 **********************************************************************
-* Name:		nkBank
-* Description:	view 2 goes back to the caller's bank (FLASHPSEC's frame)
-* Entry:	D1 = ->the frame's bank cell
-* Uses:		C[A] D0 CRY
+* Name:   nkBank
+* Entry:  D1 = ->bank (the frame's bank cell)
+*         P = 0
+* Uses:   C[A] D0
+*
+* Description:
+* view 2 goes back to the caller's bank (FLASHPSEC's frame)
 **********************************************************************
 nkBank	LC(5)	#FF000
 	CONFIG

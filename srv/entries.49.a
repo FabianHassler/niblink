@@ -1,0 +1,88 @@
+* entries (HP49G): unsupported ROM entries of this project, one EQU per line:
+* =NAME  EQU #addr <* code/object | = data (RAM, I/O, constant)> <class> kind
+* class: 49 stable address, 49U ROM 2.10 only (the code map).
+* Lines below an entry: its comment (`* text`), then its facts from column 8, one
+* per line (uses rstk rstkon cry reads always maybe entry exit), a lone `*` last.
+
+=#1=case        EQU #36D8A * 49 rpl ::
+=#3+            EQU #355FD * 49 pco
+=#=casedrop     EQU #34939 * 49 pco
+=1GETSWAP       EQU #35F42 * 49 rpl ::
+=1LAMBIND       EQU #36518 * 49 rpl ::
+=1PUTLAM        EQU #34611 * 49 pco
+=ABND           EQU #07497 * 49 pco
+=AVMEM          EQU #80E9B = 49 ram
+=AllowIntr      EQU #26767 * 49 ml
+* read in the 49 ROM: GOVLNG #00F73 (ST=1 15, INTON, RSI if ST14 set): no P, no
+* mode
+*       uses: ST[14-15] CRY
+*       rstk: 0
+*       reads: ST14 CRY
+*       always: ST[14-15] CRY
+*       entry: HEX/DEC
+*
+=BEGIN          EQU #071A2 * 49 pco
+=CINRTN         EQU #00212 * 49 ml
+=CLEARLCD       EQU #261C5 * 49 pco
+=CREATETEMP     EQU #06AD8 * 49 ml
+=ClrDA1IsStat   EQU #2EE7D * 49 pco
+=ClrDAsOK       EQU #2EE6D * 49 rpl ::
+=DISPROW1       EQU #25FB8 * 49 pco
+=DROP           EQU #03244 * 49 pco
+=DSKTOP         EQU #806F8 = 49 ram
+=DUP            EQU #03188 * 49 pco
+=DispOff        EQU #26798 * 49 ml
+=DispOn         EQU #2679F * 49 ml
+=ERROR@         EQU #04CE6 * 49 pco
+=ERRSET         EQU #04E5E * 49 pco
+=ERRTRAP        EQU #04EB8 * 49 pco
+=EVAL           EQU #06F8E * 49 pco
+=GARBAGE        EQU #05F42 * 49 pco
+=MOVEDOWN       EQU #0670C * 49 rpl ptr
+=ONE            EQU #33111 * 49 rpl #
+=ONE#>          EQU #36739 * 49 rpl ::
+=POP2#          EQU #03F5D * 49 ml
+=PORT0EOS       EQU #80536 = 49 ram
+=Push2#aLoop    EQU #35812 * 49 ml
+* read in the 49 ROM: R1=A A, then GOVLNG =Push2#Loop: pushes the two bints and
+* goes on in the RPL loop: never returns
+*       uses: A B[S,A] C D R0 R1[A] D0 D1 ST[0-1,10] CRY
+*       rstk: 5
+*       reads: A[A] R0[A] P +?
+*       maybe: A[5-15]
+*       exit: never returns
+*
+=REPEAT         EQU #071E5 * 49 pco
+=ROMPTAB        EQU #8611D = 49 ram
+=RSKTOP         EQU #806F3 = 49 ram
+=SAFESKIPOB     EQU #26713 * 49 ml
+=SAVPTR         EQU #0679B * 49 ml
+=SIX            EQU #33143 * 49 rpl #
+=SWAP           EQU #03223 * 49 pco
+=SetDA2aBad     EQU #2EE79 * 49 pco
+=THREE          EQU #33125 * 49 rpl #
+=TOSRRP         EQU #07709 * 49 pco
+=TWO            EQU #3311B * 49 rpl #
+=WHILE          EQU #071EE * 49 pco
+=ZERO           EQU #33107 * 49 rpl #
+=?DispStack     EQU #2C341 * 49 rpl ::
+=setannun       EQU #0052A * 49 ml
+* read in the 49 ROM: sets P = 0 and HEX itself before it needs them; nothing
+* changes P after P= 0 at #0054F up to its RTN
+*       uses: A[A]-C[A] D1 P CRY
+*       rstk: 1
+*       reads: - +?
+*       always: A[A]-C[A] D1 P CRY
+*       entry: HEX/DEC
+*       exit: P = 0, HEX
+*
+
+* own RAM (not ROM entries): same names in every model's table
+=nlBUF          EQU #80280 = own
+* scratch: free RAM gap #801F5-#8030D (IRAMBUFF2 only for flash writes)
+*
+=ACCESSERAM1    EQU #26C37 * 49 ml
+=ACCESSERAM2    EQU #26C3E * 49 ml
+=ACCESSIDn      EQU #26C29 * 49 ml
+=FlashROMTAB2   EQU #860CC = 49 ram
+=BITOFFSET      EQU #00100 = 49 io

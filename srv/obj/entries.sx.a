@@ -1,0 +1,81 @@
+* entries (SX): unsupported ROM entries of this project, one EQU per line:
+* =NAME  EQU #addr <* code/object | = data (RAM, I/O, constant)> <class> kind
+* class: U both models at one address, G GX only, S SX only, GS both models.
+* Lines below an entry: its comment (`* text`), then its facts from column 8, one
+* per line (uses rstk rstkon cry reads always maybe entry exit), a lone `*` last.
+* SX builds leave out the GX block of SupRomEntr.a (=BANKMTHDS on): its names
+* used here are in this file too.
+
+=Clean$R0       EQU #16677 * U ml
+=FNDLOPTR       EQU #08503 * U ml
+=GPPushALp      EQU #307D5 * U ml
+
+=GetTimeEnd     EQU #0128D * U ml
+* GetTime from A[W] = NEXTIRQ, C[8] = TIMER2 (HACK TIM; both models)
+*
+=TRAVERSE+      EQU #08400 * U ml
+=SETSRRP        EQU #077E7 * GS ml
+* detach from HOME (HACK symbols.s: SX SETSRRP 077E7, GX GX_SETSRRP 077B2; not
+* in the ROM lists)
+*
+
+* own RAM (not ROM entries): same names in every model's table
+=nlOUT          EQU #700AC = own
+* results for the PC (2 x 5): the server's nlBUF+32 (TESTMSG)
+*
+=ACCESSTIME     EQU #70052 = GS ram
+=PutNEXTIRQ     EQU #016E9 * U ml
+=SAVE_C[A]      EQU #70471 = GS ram
+=aRSKTOP        EQU #067BA * U ml
+=adjkey         EQU #0477E * U ml
+=ADJDISPUP      EQU #02536 * GS ml
+=GETCONFIG      EQU #08143 * GS pco
+=LBSTO          EQU #215BF * U rpl ::
+=ROMPTAB        EQU #707D9 = GS ram
+=RSKTOP         EQU #70574 = GS ram
+=SETNOLIBERR    EQU #11056 * U pco
+=uart_buffer    EQU #701FC = GS ram
+=xATTACH        EQU #21448 * U rpl ::
+=RAMEND         EQU #70669 = GS ram
+=XPURGEp        EQU #09408 * GS rpl ::
+=XPURGEp0       EQU #09453 * GS rpl ::
+=BITMAP         EQU #008E6 * U ml
+=DOACPTR        EQU #02BAA * U ml
+=Debounce       EQU #009A5 * U ml
+=TIMERCTRL.1    EQU #0012E = U io
+=X@             EQU #09318 * GS rpl ::
+=disprange      EQU #133AB * U ml
+=x>>            EQU #23639 * U rpl ::
+=AVMEM          EQU #7066E = GS ram
+=CONTEXT        EQU #7059C = GS ram
+=DOSTOALLF      EQU #1C6A2 * U rpl ::
+=IDCONFERR      EQU #11066 * U pco
+=INITEN         EQU #704DB = GS ram
+=MOVERRP        EQU #21074 * U rpl ::
+=ORDER1         EQU #21047 * U rpl ::
+=PTRADJUST2     EQU #0686E * U ml
+=REFERENCED?    EQU #065E5 * U pco
+=SAVINIT        EQU #03A64 * U ml
+=SETNONEXTERR   EQU #18C92 * U pco
+=chk_attn       EQU #04988 * U ml
+=id>var         EQU #078C3 * GS ml
+=xDEG           EQU #1C399 * U rpl ::
+=xGRAD          EQU #1C3CF * U rpl ::
+=xRAD           EQU #1C3B4 * U rpl ::
+=xRCLF          EQU #1C619 * U rpl ::
+=xSTR>          EQU #1CB26 * U rpl ::
+=TRAVERSE-      EQU #0841E * U ml
+=DSKTOP         EQU #70579 = GS ram
+=PORT0EOS       EQU #7044D = GS ram
+=PORT0TOP       EQU #70597 = GS ram
+=USEROB         EQU #70592 = GS ram
+=XEQXPURGE      EQU #217F1 * U rpl ::
+=XEQXRCL        EQU #21761 * U rpl ::
+=XEQXSTO        EQU #214F4 * GS rpl ::
+=nlCNT          EQU #7008C = own
+* nlports: port groups (5), nlBUF+0 (the core's parameters: free while an
+* object runs)
+*
+=IRAM@          EQU #0011F = U io
+=CARD2          EQU #C0000 = S ram
+=RAMSTART       EQU #70000 = GS ram

@@ -6,7 +6,7 @@
 * takes it out of ROMPTAB and HOME. Its Object In Use check stays: a running NIBLINK in port 0
 * is replaced by the update program after X (NLSRV), when nothing points into it.
 ASSEMBLE
-	INCLUDE	gentries.49.a
+	INCLUDE	entries.49.a
 RPL
 ::
   DUP COERCE			( %lib #romid )

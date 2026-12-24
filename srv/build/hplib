@@ -3,7 +3,7 @@
 #   hplib [-m sx|49|NAME] src.s out.lib "Title shown in LIBRARY menu" ConfigLabel
 # Run it in the source directory (INCLUDEs are relative to it). The source declares xROMID, the
 # commands (xNAME/NULLNAME) and the config object label. Unsupported entries: the project's
-# gentries.a, INCLUDEd by the source. -m: the model (hpmodel.sh), default gx.
+# entries.a, INCLUDEd by the source. -m: the model (hpmodel.sh), default gx.
 # Output: an HP binary (HPHP48-X header; 49: HPHP49-X) with the library CRC.
 set -e
 here=$(cd "$(dirname "$0")" && pwd -P)

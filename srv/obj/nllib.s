@@ -4,9 +4,9 @@
 * Same tail as nlinst (nlreg.s): ROMPTAB slot, TOSRRP if the config is the usual one.
 ASSEMBLE
 	IFNZ	fSX
-	INCLUDE	gentries.sx.a
+	INCLUDE	entries.sx.a
 	ELSE
-	INCLUDE	gentries.a
+	INCLUDE	entries.a
 	ENDIF
 RPL
 ::

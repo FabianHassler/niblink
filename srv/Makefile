@@ -4,6 +4,7 @@
 #   make SUPROMENTR=/path/to/SupRomEntr.a          everything, in place
 #   make O=/tmp/out ...                            the same files under /tmp/out instead
 # Models: gx (HP48GX), sx (HP48SX), 49 (HP49G), gxl (HP48GX light, .hpmodels).
+-include local.mk     # own settings (not in git), e.g. PATH, SUPROMENTR
 O     ?= .
 BUILD  = $(CURDIR)/build
 OUT    = $(abspath $(O))
@@ -19,9 +20,9 @@ OBJ_49 = nldbgs nlinst nlkerm nlord nlpeek nlpoke nlports nlpurge nlren nlsend n
 HEX  = $(OBJ_gx:%=$(OUT)/obj/%.hex) $(OBJ_sx:%=$(OUT)/obj/%.sx.hex) $(OBJ_49:%=$(OUT)/obj/%.49.hex)
 LIBS = $(OUT)/niblink.lib $(OUT)/niblink.sx.lib $(OUT)/niblink.49.lib $(OUT)/niblink.gxl.lib
 OSRC = $(wildcard obj/*.s obj/*.a) .hpmodels
-LSRC = niblink.s nlcore.a gentries.a gentries.sx.a gentries.49.a .hpmodels
+LSRC = niblink.s nlcore.a entries.a entries.sx.a entries.49.a .hpmodels
 
-all: $(LIBS) $(HEX)
+all: $(LIBS) $(HEX) $(OUT)/obj/nldbg.h
 
 $(OUT)/obj:
 	mkdir -p $@
@@ -37,6 +38,10 @@ $(OUT)/obj/%.49.hex: $(OSRC) | $(OUT)/obj
 	$(call obj,$*,49,$@)
 $(OUT)/obj/%.hex: $(OSRC) | $(OUT)/obj
 	$(call obj,$*,gx,$@)
+
+# the debugger engine's layout for the PC (app nl_dbg.c): obj/nldbg.offs over nldbgs' labels
+$(OUT)/obj/nldbg.h: obj/nldbg.offs $(OSRC) | $(OUT)/obj
+	cd obj && $(BUILD)/hpoffs nldbgs.s nldbg.offs gx sx 49 > $@.tmp && mv $@.tmp $@
 
 $(OUT)/niblink.lib: $(LSRC) | $(OUT)/obj
 	$(BUILD)/hplib -m gx niblink.s $@ NIBLINK NlCfg

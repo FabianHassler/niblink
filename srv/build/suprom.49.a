@@ -1,5 +1,5 @@
 * HP49G: the names the compilers emit (prologs, SEMI, DOBIND), at their ROM 2.10 addresses.
-* hpcode/hpobj/hplib -m 49 include it; every other name: the project's gentries.49.a
+* hpcode/hpobj/hplib -m 49 include it; every other name: the project's entries.49.a
 =DOBINT	EQU #02911
 =DOREAL	EQU #02933
 =DOEREL	EQU #02955

@@ -1,7 +1,7 @@
 # niblink desktop program: libniblink + CLI. Plain cc, C99, libc only; all output in build/.
 CC     ?= cc
 CFLAGS ?= -O2
-override CFLAGS += -std=c99 -Wall -Wextra -Ilibniblink -I$(B)
+override CFLAGS += -std=c99 -Wall -Wextra -Ilibniblink -I$(B) -I../srv/obj   # (srv/obj/nldbg.h: generated there)
 # Linux: -std=c99 hides the POSIX parts of libc (ptys, clock_gettime, realpath ...) without this
 ifeq ($(shell uname -s),Linux)
 override CFLAGS += -D_DEFAULT_SOURCE -D_XOPEN_SOURCE=700   # (glibc: posix_openpt & co. need X/Open)
@@ -66,6 +66,8 @@ $(B)/nl_model.o: libniblink/nl_model.c libniblink/niblink.h $(B)/nl_lib.h | $(B)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 $(B)/nl_hp.o: libniblink/nl_hp.c libniblink/niblink.h $(B)/nl_obj.h | $(B)
+	$(CC) $(CFLAGS) -c -o $@ $<
+$(B)/nl_dbg.o: libniblink/nl_dbg.c libniblink/niblink.h ../srv/obj/nldbg.h | $(B)
 	$(CC) $(CFLAGS) -c -o $@ $<
 $(B)/%.o: libniblink/%.c libniblink/niblink.h | $(B)
 	$(CC) $(CFLAGS) -c -o $@ $<

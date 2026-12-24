@@ -28,38 +28,38 @@
 *   (RTNSXM, a shift); SR and MP can't be set by code. The PC's trampoline sets P, CY, mode, D0.
 **********************************************************************
 	IFNZ	fSX
-	INCLUDE	gentries.sx.a
+	INCLUDE	entries.sx.a
 	ENDIF
 	IFNZ	f49
-	INCLUDE	gentries.49.a
+	INCLUDE	entries.49.a
 	ENDIF
 	IFZER	(fSX)+(f49)
-	INCLUDE	gentries.a
+	INCLUDE	entries.a
 	ENDIF
-dbBYTETO EQU #10000		polls per received byte (~0.5 s)
-oR0	EQU 0
-oST	EQU 80
-oD1	EQU 84
-oA	EQU 89
-oB	EQU 105
-oD	EQU 121
-oRS	EQU 137			level 8 .. level 1
-oC	EQU 177
-oD0	EQU 193
-oPC	EQU 198
-oP	EQU 203
-oCY	EQU 204
-oMD	EQU 205
-oHS	EQU 206
-dbBLKN	EQU 207
-oCTX	EQU 271			entry D1 B D D0 (5 each, block order)
-oIO	EQU 291			BAU IOC IRC TIMER1CTRL of the user
-oPAR	EQU 295			addr(6) n(6)
-oPRB	EQU 308			RPL probe, written by the PC: marker
+dbBYTETO	EQU	#10000	polls per received byte (~0.5 s)
+oR0	EQU	0
+oST	EQU	80
+oD1	EQU	84
+oA	EQU	89
+oB	EQU	105
+oD	EQU	121
+oRS	EQU	137		level 8 .. level 1
+oC	EQU	177
+oD0	EQU	193
+oPC	EQU	198
+oP	EQU	203
+oCY	EQU	204
+oMD	EQU	205
+oHS	EQU	206
+dbBLKN	EQU	207
+oCTX	EQU	271		entry D1 B D D0 (5 each, block order)
+oIO	EQU	291		BAU IOC IRC TIMER1CTRL of the user
+oPAR	EQU	295		addr(6) n(6)
+oPRB	EQU	308		RPL probe, written by the PC: marker
 *				PCO (19: also a stream, via ROM PC=A), level 0
 *				[ob][M x8][SEMI] (50), levels 1-4 [M x8][SEMI] (45
 *				each), error level [ERRTRAP][M] (10)
-dbDATN	EQU 567
+dbDATN	EQU	567
 
 **********************************************************************
 * Name:		the entry (object start)
@@ -97,6 +97,7 @@ dbStb	CD0EX
 * dbHook: the user's GOSBVL =nlHOOK, redirected here by the PC: RTN (a no-op)
 * outside a Go; for a Go the PC writes NOP4 (6300) over it: on into dbCatch
 * (the hook's return = where it was, then C.A: 2 RSTK levels).
+dbHookA				(= dbHook, for nl_dbg.c CATCH_HOOK)
 =dbHook	RTN
 	NIBHEX	00
 
@@ -111,17 +112,17 @@ dbStb	CD0EX
 *   PC computes D0 itself (the block's D0 is stale). No RSTK.
 * Interrupts may still be on until DisableIntr: the debuggee's levels
 *   plus the handler's 2 (the PC keeps <= 6 levels with interrupts on).
-dbCatch	RSTK=C				C.A
+dbCatch	RSTK=C			C.A
 dbMark	CD0EX
-dbCC	D0=(5)	#00000			patched: block + oC
-dbSave	DAT0=C	W			C
-	C=0	A			(no carry change)
+dbCC	D0=(5)	#00000		`patched`: block + oC
+dbSave	DAT0=C	W		C
+	C=0	A		(no carry change)
 	GONC	dbCy0
 	C=C+1	A
-dbCy0	CSL	A			CY, P, mode, HST: one 4-nibble word
+dbCy0	CSL	A		CY, P, mode, HST: one 4-nibble word
 	C=P	0
 	P=	2
-	LC(1)	9			mode: 9+1 carries in DEC only
+	LC(1)	9		mode: 9+1 carries in DEC only
 	C=C+1	P
 	SETHEX
 	P=	3
@@ -142,41 +143,41 @@ dbH3	C=C+C	P
 	C=C+1	P
 dbH4	D0=D0+	16
 	D0=D0+	(oP)-(oC)-16
-	DAT0=C	4			P CY MODE HST
+	DAT0=C	4		P CY MODE HST
 	D0=D0-	16
 	D0=D0-	(oP)-(oC)-16
-	P=	8			RSTK level 1 .. 8 (P is saved: the counter, ends 0)
+	P=	8		RSTK level 1 .. 8 (P is saved: the counter, ends 0)
 dbRs	D0=D0-	5
 	C=RSTK
 	DAT0=C	A
 	P=P+1
 	GONC	dbRs
-	C=D	W			D
+	C=D	W		D
 	GOSUB	dbSv
-	C=B	W			B
+	C=B	W		B
 	GOSUB	dbSv
-	C=A	W			A
+	C=A	W		A
 	GOSUB	dbSv
-	D0=D0-	5			D1
+	D0=D0-	5		D1
 	CD1EX
 	DAT0=C	A
-	D0=D0-	4			ST
-	C=0	A			(C=ST: ST0-11 only)
+	D0=D0-	4		ST
+	C=0	A		(C=ST: ST0-11 only)
 	C=ST
-	?ST=0	12
+	?ST=0	12		`changed by interrupt`
 	GOYES	dbS13
 	CBIT=1	12
-dbS13	?ST=0	13
+dbS13	?ST=0	13		`changed by interrupt`
 	GOYES	dbS14
 	CBIT=1	13
-dbS14	?ST=0	14
+dbS14	?ST=0	14		`changed by interrupt`
 	GOYES	dbS15
 	CBIT=1	14
 dbS15	?ST=0	15
 	GOYES	dbS16
 	CBIT=1	15
 dbS16	DAT0=C	4
-	C=R4				R4 .. R0
+	C=R4			R4 .. R0
 	GOSUB	dbSv
 	C=R3
 	GOSUB	dbSv
@@ -190,30 +191,30 @@ dbS16	DAT0=C	4
 	LC(5)	(dbB)+(oCTX)-(dbPx)
 	GOSUB	dbBo
 	C=DAT0	A
-	?C#0	A			(the PC writes oCTX right after the hello)
+	?C#0	A		(the PC writes oCTX right after the hello)
 	GOYES	dbRep
 
 * First catch: entry context, UART, hello.
-dbInit	GOSUB	dbIOx			the user's BAU IOC IRC TIMER1CTRL -> oIO
+dbInit	GOSUB	dbIOx		the user's BAU IOC IRC TIMER1CTRL -> oIO
 	D1=(2)	#1A
 	C=0	A
-	DAT1=C	1			IRC: wire
+	DAT1=C	1		IRC: wire
 	D1=(2)	#10
 	LC(1)	8
-	DAT1=C	1			IOC: SON
-	LC(5)	#8ABCD			BAU (patched)
+	DAT1=C	1		IOC: SON
+	LC(5)	#8ABCD		BAU (`patched`)
 	D1=(2)	#0D
 	DAT1=C	1
-	B=0	X			settle after SON: 4096 rounds (~17 ms, > 5 ms)
+	B=0	X		settle after SON: 4096 rounds (~17 ms, > 5 ms)
 dbSt1	B=B+1	X
 	GONC	dbSt1
 	D1=(2)	#14
-	A=DAT1	B			drop a pending byte
+	A=DAT1	B		drop a pending byte
 	GOSUB	dbOk
 	GOSUB	dbPa0
-	DAT0=A	A			dbPx (the PC adds the build's offsets)
+	DAT0=A	A		dbPx (the PC adds the build's offsets)
 	GOSUB	dbCrc0
-	LC(1)	5			(C = 0 from dbCrc0)
+	LC(1)	5		(C = 0 from dbCrc0)
 	D=C	A
 	GOSUB	dbTxM
 	GOSUB	dbTxCrc
@@ -250,11 +251,11 @@ dbDf1	D0=D0-	6
 	GOSUB	dbBo
 	C=R4
 	DAT0=C	W
-	GOSUB	dbCrc0			(sets D1 into the IO page; the CRC ignores I/O)
-	GOSUB	dbOk				(D0 kept: the mask cell)
+	GOSUB	dbCrc0		(sets D1 into the IO page; the CRC ignores I/O)
+	GOSUB	dbOk		(D0 kept: the mask cell)
 	D=0	A
 	D=D+CON	A,10
-	GOSUB	dbTxM				the mask
+	GOSUB	dbTxM		the mask
 	LC(5)	(dbB)-(dbPx)
 	GOSUB	dbBo
 dbDs	C=R4
@@ -265,30 +266,30 @@ dbDs	C=R4
 	R4=C
 	?ABIT=0	0
 	GOYES	dbDs1
-	D=D+CON	A,6			(D = 0 since dbTxM)
-	GOSUB	dbTxM				a group that changed
-	GOC	dbDs			= GOTO: carry set by dbTxM
+	D=D+CON	A,6		(D = 0 since dbTxM)
+	GOSUB	dbTxM		a group that changed
+	GOC	dbDs		`= GOTO`: carry set by dbTxM
 dbDs1	D0=D0+	6
-	GOTO	dbDs
+	GONC	dbDs		`= GOTO`: no wrap
 dbDe	GOSUB	dbAN
-	GOSUB	dbTxM				the read after
+	GOSUB	dbTxM		the read after
 	GOSUB	dbTxCrc
 
 * Wait for a command, polling (no SHUTDN: woken late, a request waited up
 * to the 0.5 s timer): a byte, or ON held = A.
-dbWait	D1=(2)	#10			(D1 = #00116 or #00114 from the last dbTx/dbRx)
+dbWait	D1=(2)	#10		(D1 = #00116 or #00114 from the last dbTx/dbRx)
 	LC(1)	#A
-	DAT1=C	1			IOC: SON ERBF
+	DAT1=C	1		IOC: SON ERBF
 	D1=D1+	3
-	DAT1=C	1			clear RER
-	D1=D1-	2			RCS (CINRTN keeps D1)
-dbPoll	A=DAT1	1			a byte?
+	DAT1=C	1		clear RER
+	D1=D1-	2		RCS (CINRTN keeps D1)
+dbPoll	A=DAT1	1		a byte?
 	?ABIT=0	0
 	GOYES	dbNoB
 	D1=(2)	#14
 	A=DAT1	B
 	GOSUB	dbCmd
-	GOC	dbWait			= GOTO: every reply ends in dbTx, carry set
+	GOC	dbWait		`= GOTO` (every reply ends in dbTx)
 dbNoB	GOSBVL	=CINRTN
 	?CBIT=0	15
 	GOYES	dbPoll
@@ -306,11 +307,11 @@ dbCmd	LCASC	'R'
 	GOSUB	dbCrc0
 	GOSUB	dbTxM
 dbTxCrc	GOSUB	dbCrcR
-	GOSUB	dbTx			keeps C
+	GOSUB	dbTx		keeps C
 	CSR	A
 	CSR	A
 	GOTO	dbTx
-dbCmW	LC(1)	7			'W' ('R' = #52 is in C)
+dbCmW	LC(1)	7		'W' ('R' = #52 is in C)
 	?A#C	B
 	GOYES	dbCmX
 	GOSUB	dbPar
@@ -318,16 +319,16 @@ dbCmW	LC(1)	7			'W' ('R' = #52 is in C)
 	GOSUB	dbCk
 dbOk	LCASC	'K'
 	GOTO	dbTx
-dbCmX	LC(1)	8			'X'
+dbCmX	LC(1)	8		'X'
 	?A#C	B
 	GOYES	dbCmG
-	GOSUB	dbPar				addr n: read after the catch
+	GOSUB	dbPar		addr n: read after the catch
 	GOSUB	dbCk
-	D1=(2)	#10				(dbCk ends in the IO page)
+	D1=(2)	#10		(dbCk ends in the IO page)
 	LC(1)	8
-	DAT1=C	1			IOC: SON, no ERBF while it runs
+	DAT1=C	1		IOC: SON, no ERBF while it runs
 	GOSUB	dbShd
-	C=RSTK				leave dbCmd
+	C=RSTK			leave dbCmd
 	GOTO	dbRun
 dbCmG	LCASC	'G'
 	?A#C	B
@@ -337,15 +338,15 @@ dbCmG	LCASC	'G'
 	C=RSTK
 	GOSUB	dbIO
 	GOTO	dbRun
-dbCmA	LC(1)	1			'A' ('G' = #47)
+dbCmA	LC(1)	1		'A' ('G' = #47)
 	?A#C	B
-	GOYES	dbCmF
+	GOYES	dbCmU
 	GOSUB	dbCk0
 	GOSUB	dbOk
 	C=RSTK
-dbAbo	GOSUB	dbIO				(D0 = oIO + 4 after it)
-	GOSBVL	=AllowIntr			(keeps D0)
-	D0=D0-	(oIO)+4-(oCTX)-15		the entry D0, then D, B, D1 downwards
+dbAbo	GOSUB	dbIO		(D0 = oIO + 4 after it)
+	GOSBVL	=AllowIntr	(keeps D0)
+	D0=D0-	(oIO)+4-(oCTX)-15	the entry D0, then D, B, D1 downwards
 	A=DAT0	A
 	D0=D0-	5
 	C=DAT0	A
@@ -357,69 +358,28 @@ dbAbo	GOSUB	dbIO				(D0 = oIO + 4 after it)
 	C=DAT0	A
 	D1=C
 	D0=A
-	A=DAT0	A			LOOP
+	A=DAT0	A		LOOP
 	D0=D0+	5
 	PC=(A)
 * dbSXM: GOSUB sets XM (RTNSXM) and returns.
 dbSXM	RTNSXM
-* F addr n: where GOSBVL =nlHOOK (#02DDE) starts in the n nibbles from addr
-* (compiled hooks): K + count(4) + addresses(5 each, 32 at most) + CRC. The list
-* in the shadow (free outside X); the search first, the CRC over the reply.
-dbCmF	LC(1)	6			'F'
-	?A=C	B
-	GOYES	dbF0
 dbCmU	LCASC	'U'
 	GOTO	dbTx
-dbF0	GOSUB	dbPar
-	GOSUB	dbCk
-	GOSUB	dbAN			D0 = addr, D.A = n
-	CD0EX
-	D1=C				D1 scans from addr
-	LC(5)	(dbSh)+4-(dbPx)		D0 = the list
-	GOSUB	dbBo
-	B=0	A			found
-	LC(7)	#02DDEF7		GOSBVL #02DDE as in memory, + 1 below
-	C=C+1	A			(not literal here: a copy of this code in
-*					TEMPOB, the start object, would be found)
-	P=	6
-dbF1	D=D-1	A
-	GOC	dbF9
-	A=DAT1	WP
-	?A#C	WP
-	GOYES	dbF2
-	AD1EX
-	DAT0=A	A
-	AD1EX
-	D0=D0+	5
-	B=B+1	A
-	LA(2)	32
-	?A=B	B
-	GOYES	dbF9
-dbF2	D1=D1+	1
-	GOTO	dbF1
-dbF9	P=	0
-	LC(5)	(dbSh)-(dbPx)
-	GOSUB	dbBo
-	C=B	A
-	DAT0=C	4			the count
-	C=C+C	A
-	C=C+C	A
-	C=C+B	A
-	C=C+CON	A,4
-	D=C	A			nibbles to send (dbOk's dbTx uses B)
-	GOSUB	dbCrc0
-	GOSUB	dbOk
-	GOSUB	dbTxM				(D0 kept: the list)
-	GOTO	dbTxCrc
 
 **********************************************************************
-* Name:		dbIO, dbIOx
-* Entry:	dbIO: flush the UART first
-* Exit:		dbIO: the user's BAU IOC IRC TIMER1CTRL back. dbIOx: the
-*		same four exchanged with oIO (init: oIO gets the user's, the
-*		engine sets its own after); D0 = oIO + 4, D1 in the IO page
-* Uses:		A[A] B[A] C[A] D0 D1 CRY
-* RSTK:		2
+* Name:   dbIO, dbIOx
+* Entry:  D1 = #001xx
+*         P = 0
+* Exit:   D0 = p (oIO + 4 in the block)
+*         D1 = #001xx
+* Uses:   A[A]-C[A] D0 D1 CRY
+* RSTK:   1
+*
+* Description:
+* Exchanges the UART's BAU IOC IRC TIMER1CTRL with the four at oIO in the
+* block.  dbIO flushes the UART first: the user's four come back.  dbIOx
+* only exchanges them (at the start oIO gets the user's; the engine sets
+* its own after).
 **********************************************************************
 dbIO	GOSUB	dbFlush
 dbIOx	LC(5)	(dbB)+(oIO)-(dbPx)
@@ -440,7 +400,7 @@ dbX1	A=DAT0	1
 
 * dbRun: load the block and go through the trampoline the PC wrote (P, CY,
 * mode, D0, then the buffer). Interrupts on first if the block's ST15 says so.
-dbRun	LC(5)	(dbB)+(oHS)-(dbPx)		HST: XM (RTNSXM), SB
+dbRun	LC(5)	(dbB)+(oHS)-(dbPx)	HST: XM (RTNSXM), SB
 	GOSUB	dbBo
 	C=DAT0	1
 	CLRHST
@@ -451,7 +411,7 @@ dbR0	?CBIT=0	1
 	GOYES	dbR2
 	LC(1)	1
 	CSRB
-dbR2	LC(5)	(dbB)-(dbPx)			block: R0 .. R4
+dbR2	LC(5)	(dbB)-(dbPx)	block: R0 .. R4
 	GOSUB	dbBo
 	GOSUB	dbLd
 	R0=C
@@ -462,11 +422,11 @@ dbR2	LC(5)	(dbB)-(dbPx)			block: R0 .. R4
 	GOSUB	dbLd
 	R3=C
 	GOSUB	dbLd
-	R4=C				then ST
+	R4=C			then ST
 	C=DAT0	4
 	?CBIT=0	15
 	GOYES	dbL0
-	GOSBVL	=AllowIntr		(keeps C D0 and the registers loaded so far)
+	GOSBVL	=AllowIntr	(keeps C D0 and the registers loaded so far)
 dbL0	ST=C
 	ST=0	12
 	ST=0	13
@@ -484,22 +444,24 @@ dbL14	?CBIT=0	14
 dbL15	?CBIT=0	15
 	GOYES	dbL16
 	ST=1	15
-dbL16	D0=D0+	4			D1
+dbL16	D0=D0+	4		D1
 	C=DAT0	A
 	D1=C
-	D0=D0+	5			A
+	D0=D0+	5		A
 	GOSUB	dbLd
 	A=C	W
-	GOSUB	dbLd			B
+	GOSUB	dbLd		B
 	B=C	W
-	GOSUB	dbLd			D
-	D=C	W			then RSTK, level 8 first
-	P=	7				(the trampoline sets P)
+	GOSUB	dbLd		D
+	D=C	W		then RSTK, level 8 first
+	P=	7		(the trampoline sets P)
+* With interrupts on, an interrupt here needs 2 levels: one of the 8 is lost
+* when the program had more than 6 of its own there (broken without us too).
 dbRl	C=DAT0	A
 	RSTK=C
 	D0=D0+	5
 	P=P-1
-	GONC	dbRl				then C
+	GONC	dbRl		then C
 	C=DAT0	W
 	GOTO	dbT
 
@@ -509,24 +471,31 @@ dbRl	C=DAT0	A
 * return, drain the line and reply C, so the command ends there.
 **********************************************************************
 **********************************************************************
-* Name:		dbPar
-* Exit:		oPAR = addr(6) n(6), the CRC open (reads back through
-*		dbWd's loop)
-* Uses:		A[A] B[A] C[A] D[A] D0 D1 CRY
-* RSTK:		3
+* Name:   dbPar
+* Entry:  P = 0
+* Exit:   D1 = #001xx
+* Uses:   A[A]-D[A] D0 D1 CRY
+* RSTK:   2
+*
+* Description:
+* Receives the parameters addr(6) n(6) into @oPAR and leaves the CRC open:
+* the reads back in dbWd's loop add to it.
 **********************************************************************
 dbPar	GOSUB	dbPa0
 	GOSUB	dbCrc0
-	LC(1)	12			(C = 0 from dbCrc0): 12 nibbles through dbWd's loop
+	LC(1)	12		(C = 0 from dbCrc0): 12 nibbles through dbWd's loop
 	D=C	A
 	GOTO	dbW1
 **********************************************************************
-* Name:		dbWd
-* Entry:	oPAR = addr n
-* Exit:		the n data nibbles of W received into memory at addr
-*		(the reads back build the CRC), D0 behind them
-* Uses:		A[A] C[A] D[A] D0 D1 R3 CRY
-* RSTK:		3
+* Name:   dbWd
+* Entry:  P = 0
+* Exit:   D0 = end (behind the data written)
+* Uses:   A[A]-D[A] R3 D0 D1 CRY
+* RSTK:   2
+*
+* Description:
+* Receives the n data nibbles of a W into memory at addr (both from @oPAR);
+* the reads back build the CRC.
 **********************************************************************
 dbWd	GOSUB	dbAN
 dbW1	D=D-1	A
@@ -538,30 +507,33 @@ dbW1	D=D-1	A
 	DAT0=A	B
 	A=DAT0	B
 	D0=D0+	2
-	GONC	dbW1
-dbW2	GOSUB	dbRx			odd n: the last nibble
+	GONC	dbW1		`= GOTO`: no wrap
+dbW2	GOSUB	dbRx		odd n: the last nibble
 	GOC	dbBail
 	DAT0=A	1
 	A=DAT0	1
 dbW3	RTN
 **********************************************************************
-* Name:		dbCk0, dbCk
-* Entry:	dbCk0: a frame without parameters (starts the CRC)
-*		dbCk: the CRC over the parameters is in the register
-* Exit:		the PC's CRC equals the register, else dbBail; D1 in the
-*		IO page
-* Uses:		A[W] B[A] C[A] D[A] D1 CRY
-* RSTK:		2
+* Name:   dbCk0, dbCk
+* Entry:  P = 0
+* Exit:   D1 = #001xx
+* Uses:   A B[A]-D[A] D1 CRY
+* RSTK:   2
+*
+* Description:
+* Checks the PC's CRC against the CRC register; a wrong one goes to dbBail.
+* dbCk0: a frame without parameters (starts the CRC).  dbCk: the CRC over
+* the parameters is already in the register.
 **********************************************************************
 dbCk0	GOSUB	dbCrc0
 dbCk	GOSUB	dbCrcR
-	D=C	A			the register (dbRx keeps D)
-	GOSUB	dbRx			low byte
+	D=C	A		the register (dbRx keeps D)
+	GOSUB	dbRx		low byte
 	GOC	dbBail
 	C=D	A
 	?A#C	B
-	GOYES	dbBail			(dbBail drains the rest)
-	GOSUB	dbRx			high byte
+	GOYES	dbBail		(dbBail drains the rest)
+	GOSUB	dbRx		high byte
 	GOC	dbBail
 	C=D	A
 	CSR	A
@@ -569,10 +541,15 @@ dbCk	GOSUB	dbCrcR
 	?A=C	B
 	RTNYES
 **********************************************************************
-* Name:		dbBail
-* Entry:	jumped to from a frame helper: the command's return is on top
-* Exit:		C replied; returns to dbCmd's caller
-* Uses:		A[W] B[A] C[A] D1 CRY
+* Name:   dbBail
+* Entry:  D1 = #001xx
+*         P = 0
+* Exit:   CS (C replied)
+* Uses:   A B[A] C[A] D1 CRY
+*
+* Description:
+* Jumped to from a frame helper, with the command's return on top: drops
+* it, replies C and returns to dbCmd's caller.
 **********************************************************************
 dbBail	C=RSTK
 dbBDrn	GOSUB	dbRx
@@ -580,21 +557,26 @@ dbBDrn	GOSUB	dbRx
 	LCASC	'C'
 	GOTO	dbTx
 **********************************************************************
-* Name:		dbCrc0
-* Exit:		the CRC register cleared, D1 = its address, C[A] = 0
-* Uses:		C[A] D1
-* RSTK:		1
+* Name:   dbCrc0
+* Exit:   D1 = #00104 (the CRC register, cleared)
+*         C[A] = 0
+* Uses:   C[A] D1
+* RSTK:   1
 **********************************************************************
 dbCrc0	GOSUB	dbCrcR
 	C=0	A
 	DAT1=C	4
 	RTN
 **********************************************************************
-* Name:		dbShd
-* Exit:		the block (and 17 nibbles after it) copied into the shadow
-*		dbSh: X's reply sends the groups that differ; P = 0
-* Uses:		A[A] C[W] D0 D1 P CRY
-* RSTK:		2
+* Name:   dbShd
+* Entry:  P = 0
+* Exit:   P = 0
+* Uses:   A[A] C D0 D1 CRY
+* RSTK:   1
+*
+* Description:
+* Copies the block and the 17 nibbles after it into the shadow dbSh: X's
+* reply sends only the groups that differ.
 **********************************************************************
 dbShd	LC(5)	(dbSh)-(dbPx)
 	GOSUB	dbBo
@@ -608,7 +590,7 @@ dbSh1	C=DAT0	W
 	D1=D1+	16
 	P=P-1
 	GONC	dbSh1
-	P=	0			(LC after it: from nibble 0)
+	P=	0		(LC after it: from nibble 0)
 	RTN
 * dbLd: C[W] = the 16 nibbles at D0, D0 on.
 dbLd	C=DAT0	W
@@ -623,11 +605,13 @@ dbCrcR	D1=(5)	#00104
 	C=DAT1	4
 	RTN
 **********************************************************************
-* Name:		dbAN
-* Exit:		D0 = addr, D[A] = n from oPAR; the CRC register kept (W adds
-*		its data)
-* Uses:		A[A] C[A] D[A] D0 D1 R3 CRY
-* RSTK:		3
+* Name:   dbAN
+* Entry:  P = 0
+* Exit:   D0 = addr
+*         D[A] = n (from @oPAR)
+*         D1 = #00104 (the CRC register, kept: W adds its data)
+* Uses:   A[A] C[A] D[A] R3 D0 D1 CRY
+* RSTK:   1
 **********************************************************************
 dbAN	GOSUB	dbCrcR
 	R3=C
@@ -641,11 +625,17 @@ dbAN	GOSUB	dbCrcR
 	DAT1=C	4
 	RTN
 **********************************************************************
-* Name:		dbRx
-* Entry:	D1 in the IO page
-* Exit:		A[B] = next byte, carry clear; carry set = timeout;
-*		D1 = #00114 (the receive buffer)
-* Uses:		A[B] B[A] C[A] D1 CRY
+* Name:   dbRx
+* Entry:  D1 = #001xx
+*         P = 0
+* Exit:   CC: A[B] = byte
+*         D1 = #00114 (the receive buffer)
+*         CS: D1 = #00111 (timeout)
+* Uses:   A[B] B[A] C[A] D1 CRY
+*
+* Description:
+* The next byte from the UART.  D1's high nibbles are the caller's (#001):
+* only its low byte is set.
 **********************************************************************
 dbRx	D1=(2)	#11
 	LC(5)	dbBYTETO
@@ -658,18 +648,24 @@ dbRx1	B=B-1	A
 	D1=(2)	#14
 	A=DAT1	B
 	RTNCC
-**********************************************************************
-* Name:		dbTxM
-* Entry:	D[A] = n, D0 = address
-* Exit:		the n nibbles sent, 2 per byte, low first; D0 behind them,
-*		carry set (dbTx); D1 in the IO page
-* Uses:		A[W] B[A] C[B] D[A] D0 D1 CRY
-* RSTK:		1
-**********************************************************************
 dbTxM2	D=D-1	A
 	C=DAT0	B
 	D0=D0+	2
 	GOSUB	dbTx
+**********************************************************************
+* Name:   dbTxM
+* Entry:  D[A] = n, D0 = address, D1 = #001xx
+* Exit:   D0 = end (behind the nibbles sent)
+*         D1 = #001xx
+*         D[A] = 0
+*         CS (dbTx)
+* Uses:   A B[A] C[B] D[A] D0 D1 CRY
+* RSTK:   1
+*
+* Description:
+* Sends n nibbles from D0, 2 per byte, low nibble first (the loop's body:
+* dbTxM2 above).
+**********************************************************************
 dbTxM	?D=0	A
 	RTNYES
 	D=D-1	A
@@ -678,12 +674,17 @@ dbTxM	?D=0	A
 	C=0	B
 	C=DAT0	1
 **********************************************************************
-* Name:		dbTx
-* Entry:	C[B] = byte
-* Exit:		sent, C kept, carry set, D1 = #00116 (the transmit buffer)
-* Uses:		A[0] B[A] D1 CRY
-* A poll waits at most 2^20 rounds (Emu48 empties TBR only when its serial
-* thread runs; a real HP never waits long), as dbFlush.
+* Name:   dbTx
+* Entry:  C[B] = byte, D1 = #001xx
+* Exit:   CS, C kept
+*         D1 = #00116 (the transmit buffer)
+* Uses:   A[0] B[A] D1 CRY
+* RSTK:   0
+*
+* Description:
+* Sends one byte.  D1's high nibbles are the caller's (#001): only its low
+* byte is set.  A poll waits at most 2^20 rounds (Emu48 empties TBR only
+* when its serial thread runs; a real HP never waits long), as dbFlush.
 **********************************************************************
 dbTx	D1=(2)	#12
 	B=0	A
@@ -719,6 +720,7 @@ dbPx	C=C+A	A
 * Data: block, then the trampoline (16) and the PC's buffer (48), then
 * the engine's own cells, then the probe. All zero in the object.
 dbB	BSS	dbBLKN
-dbT	BSS	16+48
+dbT	BSS	16+48		`never returns`: the debuggee comes back at dbCatch
 	BSS	(dbDATN)-(dbBLKN)-64
-dbSh	BSS	224+16			the block's shadow (X), the mask cell
+dbSh	BSS	224+16		the block's shadow (X), the mask cell
+dbEnd				the engine's end (nl_dbg.c DB_END)

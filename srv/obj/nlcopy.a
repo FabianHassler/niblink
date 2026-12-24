@@ -14,18 +14,18 @@
 * R0 source  R1 target  R2 left  R3 buffer  R4 buffer size  B m  D k
 **********************************************************************
 	IFNZ	fSX
-	INCLUDE	gentries.sx.a
+	INCLUDE	entries.sx.a
 	ELSE
-	INCLUDE	gentries.a
+	INCLUDE	entries.a
 	ENDIF
 	GOSBVL	=SAVPTR
-	LC(5)	#ABCDE			source (patched)
+	LC(5)	#ABCDE		source (`patched`)
 	R0=C
-	LC(5)	#9ABCD			n (patched)
+	LC(5)	#9ABCD		n (`patched`)
 	R2=C
-	LC(5)	#8ABCD			k (patched)
+	LC(5)	#8ABCD		k (`patched`)
 	D=C	A
-	LC(5)	#7ABCD			m (patched)
+	LC(5)	#7ABCD		m (`patched`)
 	B=C	A
 	D0=(5)	=RSKTOP
 	A=DAT0	A
@@ -45,17 +45,17 @@
 cpFull	GOVLNG	=GPMEMERR
 cpRoom	R4=A
 	GOSUB	cpEos
-	R1=A				target = EOS
+	R1=A			target = EOS
 cpLoop
 	IFZER	fSX
 	C=D	A
-	GOSUB	cpUnc			source in
+	GOSUB	cpUnc		source in
 	ENDIF
 	A=R4
 	C=R2
 	?C<=A	A
 	GOYES	cpChk
-	C=A	A			chunk = min(left, buffer)
+	C=A	A		chunk = min(left, buffer)
 cpChk	A=R2
 	A=A-C	A
 	R2=A
@@ -63,19 +63,19 @@ cpChk	A=R2
 	D0=A
 	A=R3
 	D1=A
-	GOSBVL	=MOVEDOWN		D0 D1 behind the chunk
+	GOSBVL	=MOVEDOWN	D0 D1 behind the chunk
 	AD0EX
 	R0=A
 	IFZER	fSX
 	C=D	A
-	GOSUB	cpCov			D1 kept
+	GOSUB	cpCov		D1 kept
 	C=B	A
-	GOSUB	cpUnc			target in
+	GOSUB	cpUnc		target in
 	ENDIF
 	AD1EX
 	C=R3
 	D0=C
-	A=A-C	A			chunk
+	A=A-C	A		chunk
 	C=R1
 	D1=C
 	C=A	A
@@ -86,21 +86,21 @@ cpChk	A=R2
 	?C=0	A
 	GOYES	cpEnd
 	IFNZ	fSX
-	GONC	cpLoop		= GOTO: carry clear by ?C=0
+	GONC	cpLoop		`= GOTO`: carry clear by ?C=0
 	ELSE
 	C=B	A
 	GOSUB	cpCov
 	GOTO	cpLoop
 	ENDIF
-cpEnd	GOSUB	cpEos			target still in
+cpEnd	GOSUB	cpEos		target still in
 	D0=A
-	GOSBVL	=SAFESKIPOB		keeps B
+	GOSBVL	=SAFESKIPOB	keeps B
 	GOC	cpBad
 	AD0EX
 	C=R1
 	?A#C	A
 	GOYES	cpBad
-	D0=A				00000 behind it, EOS there
+	D0=A			00000 behind it, EOS there
 	C=0	A
 	DAT0=C	A
 	GOSUB	cpEos
@@ -111,7 +111,7 @@ cpEnd	GOSUB	cpEos			target still in
 	GOSUB	cpCov
 	ENDIF
 	GOVLNG	=GETPTRLOOP
-cpBad	GOSUB	cpEos			00000 back at the old EOS
+cpBad	GOSUB	cpEos		00000 back at the old EOS
 	D0=A
 	C=0	A
 	DAT0=C	A
@@ -119,13 +119,15 @@ cpBad	GOSUB	cpEos			00000 back at the old EOS
 	C=B	A
 	GOSUB	cpCov
 	ENDIF
-	LC(5)	#203			Bad Argument Value
+	LC(5)	#203		Bad Argument Value
 	GOVLNG	=GPErrjmpC
 **********************************************************************
-* Name:		cpEos
-* Entry:	B[A] = m
-* Exit:		D0 = the EOS cell of port m, A[A] = the EOS
-* Uses:		A[A] C[A] D0 CRY
+* Name:   cpEos
+* Entry:  B[A] = m
+*         P = 0
+* Exit:   D0 = ->eos (port m's EOS cell)
+*         A[A] = eos
+* Uses:   A[A] C[A] D0 CRY
 **********************************************************************
 cpEos	A=B	A
 	C=A	A
@@ -151,5 +153,5 @@ cpUnc	C=P	15
 	C=C+A	A
 	D0=C
 	P=C	15
-	GOVLNG	#708C2			returns to the caller
+	GOVLNG	#708C2		returns to the caller
 	ENDIF

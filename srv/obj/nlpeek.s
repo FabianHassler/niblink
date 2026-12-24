@@ -5,7 +5,7 @@
 * C$ n for a string with " in it), cut to 64 characters. The PC shows the first line of each.
 ASSEMBLE
 	IFNZ	f49
-	INCLUDE	gentries.49.a
+	INCLUDE	entries.49.a
 	ENDIF
 RPL
 ::

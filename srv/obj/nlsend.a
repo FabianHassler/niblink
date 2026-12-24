@@ -23,11 +23,12 @@
 * ST6 = final flush
 **********************************************************************
 	IFNZ	f49
-	INCLUDE	gentries.49.a
+	INCLUDE	entries.49.a
 	ELSE
-	INCLUDE	gentries.a
+	INCLUDE	entries.a
 	ENDIF
-=nsSP	EQU #802B0		send pointer, +5 saved UART (free RAM gap #801F5-#8030D; not
+nsRATE	EQU	#80297		the server's rate cell (nlcore nlRATE): 7 or 6
+=nsSP	EQU	#802B0		send pointer, +5 saved UART (free RAM gap #801F5-#8030D; not
 *				the server's #80280-#802A9)
 	GOSBVL	=SAVPTR
 	P=	0
@@ -47,7 +48,7 @@
 	D1=(2)	#10
 	LC(1)	8
 	DAT1=C	1		IOC: SON (the table clearing gives the 5 ms)
-	D0=(5)	#80297		server's rate cell (nlcore nlRATE): 7 or 6
+	D0=(2)	nsRATE		(D0 = nsSP+5 here: the same page)
 	A=DAT0	1
 	ABIT=0	0
 	LC(1)	6
@@ -60,13 +61,13 @@ nsrate	D1=(2)	#0D
 	A=DAT1	A
 	A=A+CON	A,16
 	B=A	A		B = table
-	D1=(5)	=AVMEM		free memory / 5
+	D1=(4)	=AVMEM		free memory / 5 (D1 = RSKTOP: the same #8xxxx)
 	A=DAT1	A
 	C=A	A
 	A=A+A	A
 	A=A+A	A
 	A=A+C	A		A = free nibbles
-	LC(5)	#9ABCD		n (patched)
+	LC(5)	#9ABCD		n (`patched`)
 	D=C	A
 	A=A-C	A
 	GOC	nomem
@@ -79,7 +80,7 @@ nomem	D=0	A		n = 0: nothing but the header, in the
 memok	C=0	A
 	LC(4)	#5000
 	C=C+B	A
-	D1=(5)	=nsSP		sendptr = output start
+	D1=(4)	=nsSP		sendptr = output start (D1 = AVMEM's #8xxxx)
 	DAT1=C	A
 	D1=C
 	C=D	A		header: n
@@ -98,7 +99,7 @@ zerolp	DAT1=C	W
 	D1=D1+	16
 	A=A-1	A
 	GONC	zerolp
-nsnotab	LA(5)	#ABCDE		start (patched)
+nsnotab	LA(5)	#ABCDE		start (`patched`)
 	R1=A
 	D0=A
 	A=0	W
@@ -205,13 +206,13 @@ takerep	AD1EX
 	R3=A
 	A=0	A
 	R4=A
-	GOTO	emit
+	GOC	emit		`= GOTO` (carry set by ?C>=A / ?ST=0 4)
 takenew	A=R4
 	?A=0	A
 	GOYES	emit
 	R0=A			last = offset
 emit	GOSUB	Emit
-	C=R3	A		advance by l
+	C=R3			advance by l
 	AD0EX
 	A=A+C	A
 	D0=A
@@ -259,9 +260,14 @@ nlfw	D1=(5)	=TCS		until the last byte is out
 	GOVLNG	=GETPTRLOOP
 
 **********************************************************************
-* Name:		Poll
-* Exit:		one byte to the UART if it takes one and 2 nibbles wait
-* Uses:		A C D1 CRY
+* Name:   Poll
+* Entry:  R2[A] = end (of the output written so far)
+* Exit:   -
+* Uses:   A C D1 CRY
+*
+* Description:
+* Sends one byte if the UART takes one and 2 nibbles wait behind the send
+* pointer (nsSP); else returns at once.
 **********************************************************************
 Poll	D1=(5)	=TCS
 	A=DAT1	1
@@ -283,10 +289,21 @@ Poll	D1=(5)	=TCS
 	RTN
 
 **********************************************************************
-* Name:		MatchLen
-* Entry:	D0 = p, D1 = q
-* Exit:		A[A] = raw common length (may exceed the input), D0, D1 kept, P = 3
-* Uses:		A C P CRY RSTK(3), Poll every 4 chunks
+* Name:   MatchLen
+* Entry:  D0 = p
+*         D1 = q
+*         R2[A] = end (for Poll)
+* Exit:   A[A] = n (the nibbles p and q have in common)
+*         D0 kept
+*         D1 kept! (D1 - D0 fixed: both step 16 per chunk)
+*         P = 3
+* Uses:   A C P CRY
+* RSTK:   3
+*
+* Description:
+* Compares 16 nibbles at a time, then nibble by nibble; n may run past the
+* input (Clamp cuts it).  D1 is not saved: it steps back by the chunks
+* compared.  Calls Poll every 4 chunks.
 **********************************************************************
 MatchLen
 	CD0EX
@@ -329,10 +346,12 @@ mldone	C=RSTK			C = p
 	RTN
 
 **********************************************************************
-* Name:		Clamp
-* Entry:	A[A] = l, D = biased remaining, ST1 = phase
-* Exit:		A[A] = min(l, remaining)
-* Uses:		C CRY
+* Name:   Clamp
+* Entry:  A[A] = l
+*         D[A] = rem (biased: rem - 4, in the tail rem - 1)
+*         ST1 (1: the tail)
+* Exit:   A[A] = min (l, the nibbles left)
+* Uses:   C CRY
 **********************************************************************
 Clamp	C=D	A
 	C=C+CON	A,1
@@ -345,10 +364,12 @@ cl1	?A<=C	A
 	RTN
 
 **********************************************************************
-* Name:		Off
-* Entry:	D0 = i, D1 = q
-* Exit:		A[A] = i - q, D0, D1 kept
-* Uses:		A C CRY RSTK(1)
+* Name:   Off
+* Entry:  D0 = i, D1 = q
+* Exit:   A[A] = i - q (the match offset)
+*         D0 D1 kept
+* Uses:   A C CRY
+* RSTK:   1
 **********************************************************************
 Off	CD0EX
 	RSTK=C
@@ -361,11 +382,17 @@ Off	CD0EX
 	RTN
 
 **********************************************************************
-* Name:		Score
-* Entry:	A[A] = l, C[A] = offset code (0 = rep)
-* Exit:		A[A] = l - cost - 1, CS if l <= cost; D1 = l
-*		cost = 1 + v3len(code) + (l >= 18 ? v3len(l-18) : 0) nibbles
-* Uses:		A C D1 RSTK(2)
+* Name:   Score
+* Entry:  A[A] = l (the match length)
+*         C[A] = code (the offset code, 0 = rep)
+* Exit:   A[A] = l - c (c: the nibbles the match costs)
+*         D1 = l
+*         CS: - (l < c: a literal run is shorter)
+* Uses:   A C D1 CRY
+* RSTK:   2
+*
+* Description:
+* c = 2 + v3len(code) + (l >= 18 ? v3len(l - 18) : 0).
 **********************************************************************
 Score	D1=A
 	RSTK=C
@@ -395,12 +422,22 @@ NLen	A=A+1	A
 	GONC	NLen
 
 **********************************************************************
-* Name:		Emit
-* Entry:	D0 = i, R1 = literal start, R2 = output, R3 = l, R4 = offset
-*		code, ST6 = final (literal run only)
-* Exit:		R2 = output pointer, D0 kept, P = 3
-* Uses:		A C D1 P CRY RSTK(2)
-* Writes: count (+ v3), the literal nibbles, then m = l-3 (+ v3), v3(code).
+* Name:   Emit
+* Entry:  D0 = i (the match)
+*         R1[A] = start (of the literal run)
+*         R2[A] = ->out
+*         R3[A] = l (the match length)
+*         R4[A] = code (the offset code)
+*         ST6 (1: the last run, literals only)
+* Exit:   R2[A] = R2 + n (behind the nibbles written)
+*         D0 kept
+*         P = 3
+* Uses:   A C R2 D1 P CRY
+* RSTK:   2
+*
+* Description:
+* Writes the literal count (WrLen), the literal nibbles, then the match:
+* l - 3 (WrLen) and the offset code (V3).
 **********************************************************************
 Emit	P=	0
 	CD0EX
@@ -420,7 +457,7 @@ cplp	C=C-CON	A,16
 	DAT1=A	W
 	D0=D0+	16
 	D1=D1+	16
-	GONC	cplp
+	GONC	cplp		`= GOTO`
 cplast	C=C+CON	A,16
 	?C=0	A
 	GOYES	cpdone
@@ -448,11 +485,17 @@ emend	CD1EX
 	RTN
 
 **********************************************************************
-* Name:		WrLen / V3
-* Entry:	A[A] = v, D1 = output, P = 0
-* Exit:		WrLen: v < 15 as one nibble, else 15 + v3(v-15); V3: v3(v)
-*		D1 advanced
-* Uses:		A C CRY
+* Name:   WrLen / V3
+* Entry:  A[A] = v (the value)
+*         D1 = ->out
+*         P = 0
+* Exit:   D1 = D1 + n (behind the nibbles written)
+* Uses:   A C CRY
+*
+* Description:
+* WrLen: v < 15 as one nibble, else 15, then v - 15 as V3.
+* V3: v in 3-bit groups, low first, one per nibble; bit 3 set on all but
+* the last.
 **********************************************************************
 WrLen	C=0	A
 	LC(1)	15
@@ -474,4 +517,4 @@ V3	C=A	A
 	CBIT=1	3
 	DAT1=C	1
 	D1=D1+	1
-	GOTO	V3
+	GONC	V3		`= GOTO`

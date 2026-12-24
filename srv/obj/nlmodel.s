@@ -4,9 +4,9 @@
 * the GX, 7 on the SX. The same nibbles on both models; a real, so the server's stack text shows it.
 ASSEMBLE
 	IFNZ	fSX
-	INCLUDE	gentries.sx.a
+	INCLUDE	entries.sx.a
 	ELSE
-	INCLUDE	gentries.a
+	INCLUDE	entries.a
 	ENDIF
 RPL
 ::

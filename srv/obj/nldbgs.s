@@ -29,7 +29,7 @@
   ERRTRAP
   TRUE
   CODE
-	CLRST
+	CLRST			`read after: ST3` (the HP49 XEQXPURGE below; user code may have set it)
 	A=DAT0	A
 	D0=D0+	5
 	PC=(A)

@@ -9,11 +9,11 @@
 #include <string.h>
 #include "niblink.h"
 #include "nl_int.h"
+#include "nldbg.h"      /* generated: the engine's layout (srv/obj/nldbg.a: register block O_*, labels) */
 
-/* register block (nibble offsets, srv/obj/nldbg.a) */
-enum { O_R0 = 0, O_ST = 80, O_D1 = 84, O_A = 89, O_B = 105, O_D = 121, O_RS = 137, O_C = 177,
-       O_D0 = 193, O_PC = 198, O_P = 203, O_CY = 204, O_MD = 205, O_HS = 206, O_XB = 223,
-       O_CTX = 271 };   /* O_CTX: the entry D1 B D D0 Abort restores */
+/* niblink.h's sizes must be the engine's (a compile error otherwise) */
+typedef char nl_dbg_blkn_ok[NL_DBG_BLKN == DB_BLKN ? 1 : -1];
+typedef char nl_dbg_hookn_ok[10 * NL_DBG_HOOKN + 1 == DB_HK_SIZE ? 1 : -1];
 #define AINRTN 0x0115A
 #define CINRTN 0x01160
 #define M20 0xFFFFFUL
@@ -21,15 +21,10 @@ enum { O_R0 = 0, O_ST = 80, O_D1 = 84, O_A = 89, O_B = 105, O_D = 121, O_RS = 13
 /* a GX RAM cell on the connected model (nl_model.c); its =RAMSTART */
 #define RAMC(d, gx) ((unsigned long)nl_ram((d)->hp, (gx)))
 #define RAM0(d) ((unsigned long)NL_RAM0((d)->hp))
-#define CATCH_MARK 2    /* nldbg.a: dbMark - dbCatch */
-#define CATCH_SAVE 12   /* dbSave - dbCatch */
-#define HELLO_CATCH 1636        /* dbPx - dbCatch (the hello sends dbPx; checked at the start) */
-#define HELLO_BASE 7    /* dbB - dbPx */
-#define HOOKP(d) (((unsigned long)(d)->catchp - 4) & 0xFFFFFUL)   /* dbHook: RTN, NOP4 for a Go */
-#define STUBP(d, i) (((unsigned long)(d)->catchp - 14 - (10 * NL_DBG_HOOKN + 1) + 10UL * (unsigned)(i)) & 0xFFFFFUL)
-                        /* nldbg.a dbHk: hook i's stub (RSTK=C  C=PC  GOTO dbStb), dbStb = dbCatch - 14 */
+#define HOOKP(d) (((unsigned long)(d)->catchp - CATCH_HOOK) & 0xFFFFFUL)   /* dbHook: RTN, NOP4 for a Go */
+#define STUBP(d, i) (((unsigned long)(d)->catchp - CATCH_HK + 10UL * (unsigned)(i)) & 0xFFFFFUL)
+                        /* nldbg.a dbHk: hook i's stub (RSTK=C  C=PC  GOTO dbStb) */
 #define VEC(d) (NL_MODEL((d)->hp)->id == 'S' ? 0x70520UL : 0x806A0UL)   /* =nlHOOK: Jazz DB's RAM vector */
-#define DB_END 807      /* the engine's end - dbB (dbDATN + the shadow, BSS to its end) */
 
 static int err(nl_dbg_t *d, int code, const char *m)
 {
@@ -268,7 +263,7 @@ static int known(const nl_dbg_t *d, unsigned long a, uint8_t *v)
     return 0;
 }
 
-/* the held writes out: by address, neighbours closer than a W's cost (64 nibbles) whose gap the
+/* the held writes out: by address, neighbors closer than a W's cost (64 nibbles) whose gap the
  * PC knows as one W */
 static int pw_flush(nl_dbg_t *d)
 {
@@ -930,7 +925,7 @@ int nl_dbg_out(nl_dbg_t *d)
 #define R_SKIPOB 0x03019UL
 #define R_PCA 0x56DBDUL          /* PC=A (the probe's marker) */
 #define R_ERROR(d) RAMC(d, 0x807F2UL)      /* =ERROR: the error number */
-enum { P_BASE = 308, P_L0 = 19, P_L1 = 69, P_LEV = 45, P_LE = 249, P_N = 259 };
+enum { P_L0 = 19, P_L1 = 69, P_LEV = 45, P_LE = 249, P_N = 259 };
 
 static unsigned long plevel(const nl_dbg_t *d, int j)  /* probe level j (0-4), 5 = the error level */
 {
@@ -2617,7 +2612,7 @@ static void spanchk_f(void *u, unsigned long pc, const nl_ins_t *in)
 static void stub(const nl_dbg_t *d, int i, uint8_t *o)
 {
     static const uint8_t t[7] = { 0, 6, 8, 1, 0xB, 5, 6 };
-    unsigned long off = ((unsigned long)d->catchp - 14 - (STUBP(d, i) + 7)) & 0xFFF;
+    unsigned long off = ((unsigned long)d->catchp - CATCH_STB - (STUBP(d, i) + 7)) & 0xFFF;
     memcpy(o, t, 7);
     for (int k = 0; k < 3; k++)
         o[7 + k] = (uint8_t)(off >> (4 * k) & 15);

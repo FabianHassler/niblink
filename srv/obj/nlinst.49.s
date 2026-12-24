@@ -3,7 +3,7 @@
 * The 49's port STO (FLASHPTR 2 11 = XEQXSTO) adds the library's ROMPTAB slot itself (port 0,
 * ERAM and flash), so only the HOME attachment is left: nlcfg.s, as on the GX.
 ASSEMBLE
-	INCLUDE	gentries.49.a
+	INCLUDE	entries.49.a
 RPL
 ::
   OVER				( lib %port lib )

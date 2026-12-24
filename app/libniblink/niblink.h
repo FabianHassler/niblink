@@ -547,7 +547,7 @@ int nl_dbg_clean_start(nl_t *hp, int start);   /* after a start that failed at i
 
 /* ---- entry names for the debugger (nl_sym.c) ----
  * Files: "AAAAA k NAME [MODELS]" (entries.txt; k = m p r a i -; MODELS: those only, of G S 9) or
- * sasm "=NAME EQU #AAAAA" (gentries.a, Jazz hpentr.a); blank lines and lines starting with # * ;
+ * sasm "=NAME EQU #AAAAA" (entries.a, Jazz hpentr.a); blank lines and lines starting with # * ;
  * skipped. HP49G: "b:AAAAA" = address AAAAA of view 2 (#40000-#7FFFF) while flash bank b is in it,
  * "^b:ccc" = FLASHPTR b ccc (hex). A later file's names come first at the same address and win for
  * the same name. */

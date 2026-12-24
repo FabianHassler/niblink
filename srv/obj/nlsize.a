@@ -9,26 +9,26 @@
 * level at run time, so a GC during the P of this code does not matter.
 **********************************************************************
 	IFNZ	fSX
-	INCLUDE	gentries.sx.a
+	INCLUDE	entries.sx.a
 	ENDIF
 	IFNZ	f49
-	INCLUDE	gentries.49.a
+	INCLUDE	entries.49.a
 	ENDIF
 	IFZER	(fSX)+(f49)
-	INCLUDE	gentries.a
+	INCLUDE	entries.a
 	ENDIF
-	GOSBVL	=SAVPTR			D1 = level 1
-	LC(5)	#ABCDE			level (patched)
+	GOSBVL	=SAVPTR		D1 = level 1
+	LC(5)	#ABCDE		level (`patched`)
 	C=C-1	A
-	GOC	szBad			level 0
+	GOC	szBad		level 0
 szLev	A=DAT1	A
 	?A=0	A
-	GOYES	szBad			below the stack
+	GOYES	szBad		below the stack
 	?C=0	A
 	GOYES	szGot
 	C=C-1	A
 	D1=D1+	5
-	GONC	szLev
+	GONC	szLev		`= GOTO`
 szGot	D0=A
 	B=A	A
 	GOSBVL	=SAFESKIPOB
@@ -41,6 +41,6 @@ szOut	D1=(5)	=nlOUT
 	C=B	A
 	DAT1=C	A
 	GOVLNG	=GETPTRLOOP
-szBad	C=0	A			size 0 (address 0)
+szBad	C=0	A		size 0 (address 0)
 	B=C	A
-	GOC	szOut		= GOTO: carry set by every jump to szBad
+	GOC	szOut		`= GOTO`: carry set by every jump to szBad

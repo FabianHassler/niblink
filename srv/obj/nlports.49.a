@@ -26,31 +26,31 @@
 * FFFFF), R4 access (0: port 0), ST1 flash part, B object, D end of
 * the table block.
 **********************************************************************
-	INCLUDE	gentries.49.a
+	INCLUDE	entries.49.a
 	GOSBVL	=SAVPTR
 	GOSBVL	=ROOM
-	R3=C				port 0 free
-	LA(5)	1024			block = ROOM - 1024, at least 1024: every
-	C=C-A	A			  unchecked stretch fits, D1 < D at pWl's
-	GOC	pFull			  unsigned test
+	R3=C			port 0 free
+	LA(5)	1024		block = ROOM - 1024, at least 1024: every
+	C=C-A	A		  unchecked stretch fits, D1 < D at pWl's
+	GOC	pFull		  unsigned test
 	?C>=A	A
 	GOYES	pRoom
 pFull	GOTO	pWf0
-pRoom	GOSBVL	=GETTEMP		D0 = block, C = nibbles
+pRoom	GOSBVL	=GETTEMP	D0 = block, C = nibbles
 	AD0EX
 	R0=A
 	D1=A
 	C=C+A	A
-	D=C	A			end of the block
+	D=C	A		end of the block
 	LC(5)	=DOCSTR
 	DAT1=C	A
 	D1=D1+	5
-	C=D	A			length: the whole block, so an error
-	C=C-A	A			  before Clean$R0 leaves a valid string
-	C=C-CON	A,5			  in TEMPOB (a GC walks it)
+	C=D	A		length: the whole block, so an error
+	C=C-A	A		  before Clean$R0 leaves a valid string
+	C=C-CON	A,5		  in TEMPOB (a GC walks it)
 	DAT1=C	A
 	D1=D1+	5
-	C=0	B			part 00, RAM
+	C=0	B		part 00, RAM
 	DAT1=C	B
 	D1=D1+	2
 	LC(1)	1
@@ -59,9 +59,9 @@ pRoom	GOSBVL	=GETTEMP		D0 = block, C = nibbles
 	C=R3
 	DAT1=C	A
 	D1=D1+	5
-	D0=(5)	=PORT0TOP		port 0: from PORT0TOP to its 00000 (no
-	C=DAT0	A			  EOS cell on the 49)
-	B=C	A			start
+	D0=(5)	=PORT0TOP	port 0: from PORT0TOP to its 00000 (no
+	C=DAT0	A		  EOS cell on the 49)
+	B=C	A		start
 	D0=C
 p0Eos	A=DAT0	A
 	?A=0	A
@@ -71,18 +71,18 @@ p0Eos	A=DAT0	A
 	CD0EX
 	C=C+A	A
 	D0=C
-	GONC	p0Eos			carry never set
+	GONC	p0Eos		carry never set
 p0End	AD0EX
-	R3=A				EOS
+	R3=A			EOS
 	C=B	A
-	A=A-C	A			used
+	A=A-C	A		used
 	DAT1=A	A
 	D1=D1+	5
 	A=0	A
 	R4=A
 	ST=0	1
 	GOSUB	pWalk
-	LC(5)	1			the parts 01, 02, 18..1F
+	LC(5)	1		the parts 01, 02, 18..1F
 pPart	R2=C
 	DAT1=C	B
 	D1=D1+	2
@@ -90,26 +90,26 @@ pPart	R2=C
 	LC(2)	#10
 	?A>=C	B
 	GOYES	pFl
-	ST=0	1			ERAM: ACCESSERAM1 (01) or 2 (02)
+	ST=0	1		ERAM: ACCESSERAM1 (01) or 2 (02)
 	LC(5)	=ACCESSERAM1
 	A=A-1	B
 	?A=0	B
 	GOYES	pE1
-	C=C+CON	A,7			=ACCESSERAM2
+	C=C+CON	A,7		=ACCESSERAM2
 pE1	R4=C
-	LC(1)	1			RAM
+	LC(1)	1		RAM
 	DAT1=C	1
 	D1=D1+	1
 	GOSUB	pFree
-	LC(5)	#3FFFB			used = 7FFFB - free - 40000
+	LC(5)	#3FFFB		used = 7FFFB - free - 40000
 	C=C-A	A
 	A=C	A
 	LC(5)	#40000
 	C=C+A	A
-	R3=C				EOS
+	R3=C			EOS
 	GOTO	pUsed
-pFl	ST=1	1			flash bank n: ACCESSIDn with D0 =
-	A=A-CON	B,16			  FlashROMTAB2+5n
+pFl	ST=1	1		flash bank n: ACCESSIDn with D0 =
+	A=A-CON	B,16		  FlashROMTAB2+5n
 	C=0	A
 	C=A	B
 	A=C	A
@@ -121,16 +121,16 @@ pFl	ST=1	1			flash bank n: ACCESSIDn with D0 =
 	R1=A
 	LC(5)	=ACCESSIDn
 	R4=C
-	C=0	A			flash: no direct writes
+	C=0	A		flash: no direct writes
 	DAT1=C	1
 	D1=D1+	1
 	GOSUB	pFree
-	LC(5)	#3FDEC			used = 7FFF6 - free - 4020A
+	LC(5)	#3FDEC		used = 7FFF6 - free - 4020A
 	C=C-A	A
 	A=C	A
 	C=0	A
 	C=C-1	A
-	R3=C				no EOS: the records end the walk
+	R3=C			no EOS: the records end the walk
 pUsed	DAT1=A	A
 	D1=D1+	5
 	LC(5)	#40000
@@ -141,15 +141,16 @@ pUsed	DAT1=A	A
 	LA(2)	3
 	?C#A	B
 	GOYES	pNx1
-	LC(2)	#18			after 02: the flash banks
+	LC(2)	#18		after 02: the flash banks
 pNx1	LA(2)	#20
 	?C=A	B
 	GOYES	pAll
 	GOTO	pPart
 pAll
 * attached to HOME: the 13-nibble entries after the count (GX_SETSRRP);
-* no room test: >= 491 nibbles are left here (last pWl test >= 1024, a
-* step <= 533), enough for 2 + 3 + 3 per library up to 162 libraries
+* no room test: the last pWl test left >= 1024, only the end path (<= 2)
+* ran since, so >= 1020 are left: 2 + 3 + 3 per library fits up to 339
+* attached libraries (more never happen: vouched, not checked)
 	LC(2)	#FF
 	DAT1=C	B
 	D1=D1+	2
@@ -165,9 +166,9 @@ pAt	B=B-1	A
 	GOC	pAtE
 	GOSUB	pX3
 	D0=D0+	13
-	GOTO	pAt
+	GONC	pAt		`= GOTO`
 pAtE	AD1EX
-	GOSBVL	=Clean$R0		string length, shrink
+	GOSBVL	=Clean$R0	string length, shrink
 	A=R0
 	D0=A
 	D0=D0+	5
@@ -179,8 +180,8 @@ pAtE	AD1EX
 	A=R0
 	A=A+CON	A,10
 	DAT1=A	A
-	A=R0				push the table: GPPushA checks the room
-	GOVLNG	=GPPushALp		  and GCs with it in OSAVE
+	A=R0			push the table: GPPushA checks the room
+	GOVLNG	=GPPushALp	  and GCs with it in OSAVE
 * the part's free nibbles (its P=8) into the table and A
 pFree	P=	8
 	GOSUB	pAcc
@@ -192,7 +193,7 @@ pX3	A=DAT0	X
 	DAT1=A	X
 	D1=D1+	3
 	RTN
-pWfull	C=R4				table full: the part back first
+pWfull	C=R4			table full: the part back first
 	?C=0	A
 	GOYES	pWf0
 	P=	1
@@ -223,12 +224,12 @@ pW0	A=B	A
 	A=DAT0	B
 +	LC(2)	#F0
 	?A#C	B
-	GOYES	pWend			no bank header: empty
+	GOYES	pWend		no bank header: empty
 	D0=D0+	10
-pWl	AD1EX				room left, before the EOS test: also once
-	D1=A				  per part (empty ones too), so no unchecked
-	C=D	A			  stretch exceeds ~540 nibbles (D1 < D: block
-	C=C-A	A			  >= 1024, each step < 1024, no wrap)
+pWl	AD1EX			`room` left, before the EOS test: also once
+	D1=A			  per part (empty ones too), so no unchecked
+	C=D	A		  stretch exceeds ~540 nibbles (D1 < D: block
+	C=C-A	A		  >= 1024, each step < 1024, no wrap)
 	LA(5)	1024
 	?C<A	A
 	GOYES	pWfull
@@ -239,13 +240,13 @@ pWl	AD1EX				room left, before the EOS test: also once
 	GOYES	pWend
 	?ST=0	1
 	GOYES	pWob
-	A=DAT0	B			flash record
+	A=DAT0	B		flash record
 	LC(2)	#53
 	?A=C	B
 	GOYES	pWrec
 	A=A+1	B
-	GOC	pWend			FF: the end of the bank
-	D0=D0+	2			deleted: skipped
+	GOC	pWend		FF: the end of the bank
+	D0=D0+	2		deleted: skipped
 	A=DAT0	A
 	CD0EX
 	C=C+A	A
@@ -259,7 +260,7 @@ pWob	A=DAT0	A
 	LC(5)	=DOBAK
 	?A=C	A
 	GOYES	pWbak
-	LC(1)	3			unknown: the walk stops
+	LC(1)	3		unknown: the walk stops
 	DAT1=C	1
 	D1=D1+	1
 pWend	LC(1)	0
@@ -269,32 +270,31 @@ pWend	LC(1)	0
 	?C=0	A
 	RTNYES
 	P=	1
-pAcc	C=R1				D0 = the cell (flash), then the access
-	D0=C				  entry with P
+pAcc	C=R1			D0 = the cell (flash), then the access
+	D0=C			  entry with P
 	C=R4
 	RSTK=C
 	RTN
 pWlib	ST=1	0
 	LC(1)	1
-	GOC	pWobj			carry set by ?A=C
-pWbak	ST=0	0
-	LC(1)	2
+	GOC	pWobj		`= GOTO` (carry set by ?A=C)
+pWbak	ST=0	0		C[0] = 2 (backup): from LC(5) =DOBAK (#02B62)
 pWobj	DAT1=C	1
 	D1=D1+	1
 	AD0EX
 	B=A	A
-	DAT1=A	A			address
+	DAT1=A	A		address
 	D1=D1+	5
 	D0=A
 	D0=D0+	5
 	A=DAT0	A
-	A=A+CON	A,5			size
+	A=A+CON	A,5		size
 	DAT1=A	A
 	D1=D1+	5
 	D0=D0+	5
 	?ST=0	0
 	GOYES	pWname
-	C=0	A			library: skip the title to the number
+	C=0	A		library: skip the title to the number
 	C=DAT0	B
 	?C=0	B
 	GOYES	pWl0
@@ -308,7 +308,7 @@ pWl0	D0=D0+	2
 	A=B	A
 	A=A+CON	A,10
 	D0=A
-pWname	C=0	A			n, then n bytes
+pWname	C=0	A		n, then n bytes
 	C=DAT0	B
 pWcp	A=DAT0	B
 	DAT1=A	B
@@ -318,12 +318,12 @@ pWcp	A=DAT0	B
 	GONC	pWcp
 	?ST=1	0
 	GOYES	pWnext
-	D0=D0+	2			backup: n name n, then its object
+	D0=D0+	2		backup: n name n, then its object
 	A=DAT0	A
 	DAT1=A	A
 	D1=D1+	5
-pWnext	A=B	A			next: B+5+size; flash: the record's
-	A=A+CON	A,5			  B-6 + its length
+pWnext	A=B	A		next: B+5+size; flash: the record's
+	A=A+CON	A,5		  B-6 + its length
 	?ST=0	1
 	GOYES	pWn0
 	A=A-CON	A,11

@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""hpoffs SRC.s SPEC MODEL... > HEADER: C #defines of expressions over SRC's labels and EQUs.
+
+SPEC: one line per value, `NAME EXPRESSION comment` (# lines: comments); an expression without
+blanks, of sasm's syntax, 0 .. #FFFFF.  SRC is built by hpobj for each MODEL with the values as
+CON(5) after the object (HPTAIL); they must be the same for every model."""
+import os, subprocess, sys, tempfile
+
+here = os.path.dirname(os.path.abspath(__file__))
+src, spec, models = sys.argv[1], sys.argv[2], sys.argv[3:]
+rows = []
+for ln in open(spec):
+    if ln.strip() and not ln.lstrip().startswith('#'):
+        f = ln.split(None, 2)
+        rows.append((f[0], f[1], f[2].strip() if len(f) > 2 else ''))
+vals = {}
+with tempfile.TemporaryDirectory() as d:
+    tail = os.path.join(d, 'tail.a')
+    with open(tail, 'w') as t:
+        t.writelines(f'\tCON(5)\t{e}\n' for _, e, _ in rows)
+    for m in models:
+        r = subprocess.run([os.path.join(here, 'hpobj'), '-m', m, src], env=dict(os.environ, HPTAIL=tail),
+                           capture_output=True, text=True)
+        if r.returncode:
+            sys.exit(r.stderr)
+        h = r.stdout.strip()[-5 * len(rows):]
+        vals[m] = [int(h[5 * i:5 * i + 5][::-1], 16) for i in range(len(rows))]
+bad = [n for i, (n, _, _) in enumerate(rows) if len({vals[m][i] for m in models}) > 1]
+if bad:
+    sys.exit(f'hpoffs: {", ".join(bad)} differ between the models {" ".join(models)}')
+name = os.path.basename(src)
+print(f'/* generated from {name} and {os.path.basename(spec)} (srv/build/hpoffs, models {" ".join(models)}): do not edit */')
+for i, (n, e, c) in enumerate(rows):
+    print(f'#define {n} {vals[models[0]][i]}' + (f'\t/* {c} */' if c else f'\t/* {e} */'))

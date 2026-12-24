@@ -4,6 +4,7 @@
 # Prints the object as hex nibbles (memory order); out.hp: also an HP binary (HPHP48-X header;
 # 49: HPHP49-X). rplcomp, then sasm; supported entries are included automatically, other
 # entries go into an ASSEMBLE block of the source as EQUs. -m: the model (hpmodel.sh), default gx.
+# HPTAIL=file: these lines assembled after the object, with its labels (hpoffs reads them).
 set -e
 here=$(cd "$(dirname "$0")" && pwd -P)
 . "$here/hpmodel.sh"
@@ -18,6 +19,7 @@ base=$(basename "$src"); base=${base%.*}
 gen=$tmp/$base.a                                        # rplcomp output, named like the source
 "$RPLCOMP" "$src" "$gen" "$tmp/rpl.ext" > "$tmp/rplout" 2>&1 || { cat "$tmp/rplout" >&2; exit 1; }
 printf 'fSX\tEQU\t%s\nf49\tEQU\t%s\n%s\tINCLUDE\t%s\n\tINCLUDE\t%s\n' "$fsx" "$f49" "$equs" "$entries" "$gen" > "$tmp/all.a"
+[ -n "${HPTAIL:-}" ] && printf '\tINCLUDE\t%s\n' "$(abspath "$HPTAIL")" >> "$tmp/all.a"
 # the input as a relative path: the HP tools' getopt takes an argument starting with / for options
 rel=$(python3 -I -c 'import os, sys; print(os.path.relpath(sys.argv[1]))' "$tmp/all.a")
 if ! "$SASM" -e -N -h -o "$tmp/out.hex" "$rel" 2> "$tmp/err"; then

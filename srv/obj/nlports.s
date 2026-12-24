@@ -29,9 +29,9 @@
 **********************************************************************
 ASSEMBLE
 	IFNZ	fSX
-	INCLUDE	gentries.sx.a
+	INCLUDE	entries.sx.a
 	ELSE
-	INCLUDE	gentries.a
+	INCLUDE	entries.a
 	ENDIF
 RPL
 ::
@@ -55,33 +55,33 @@ RPL
     3DROP
   LOOP
   CODE
-	GOSBVL	=POP#			A = port groups on the stack
+	GOSBVL	=POP#		A = port groups on the stack
 	GOSBVL	=SAVPTR
 	D0=(5)	=nlCNT
 	DAT0=A	A
 	GOSBVL	=ROOM
-	R3=C				port 0 free
-	LA(5)	1024			block = ROOM - 1024, at least 1024: every
-	C=C-A	A			  unchecked stretch fits, D1 < D at pWl's
-	GOC	pFull			  unsigned test
+	R3=C			port 0 free
+	LA(5)	1024		block = ROOM - 1024, at least 1024: every
+	C=C-A	A		  unchecked stretch fits, D1 < D at pWl's
+	GOC	pFull		  unsigned test
 	?C>=A	A
 	GOYES	pRoom
 pFull	GOTO	pWf0
-pRoom	GOSBVL	=GETTEMP		D0 = block, C = nibbles
+pRoom	GOSBVL	=GETTEMP	D0 = block, C = nibbles
 	AD0EX
 	R0=A
 	D1=A
 	C=C+A	A
-	D=C	A			end of the block
+	D=C	A		end of the block
 	LC(5)	=DOCSTR
 	DAT1=C	A
 	D1=D1+	5
-	C=D	A			length: the whole block, so an error
-	C=C-A	A			  before Clean$R0 leaves a valid string
-	C=C-CON	A,5			  in TEMPOB (a GC walks it)
+	C=D	A		length: the whole block, so an error
+	C=C-A	A		  before Clean$R0 leaves a valid string
+	C=C-CON	A,5		  in TEMPOB (a GC walks it)
 	DAT1=C	A
 	D1=D1+	5
-	LC(3)	#100			port 0 (2), RAM (1)
+	LC(3)	#100		port 0 (2), RAM (1)
 	DAT1=C	X
 	D1=D1+	3
 	C=R3
@@ -92,12 +92,14 @@ pRoom	GOSBVL	=GETTEMP		D0 = block, C = nibbles
 	R3=A
 	D0=(5)	=PORT0TOP
 	C=DAT0	A
-	B=C	A			start
-	A=A-C	A			used
+	B=C	A		start
+	A=A-C	A		used
 	DAT1=A	A
 	D1=D1+	5
+	IFZER	fSX		SX: no covered ports, no access (R4)
 	A=0	A
 	R4=A
+	ENDIF
 	GOSUB	pWalk
 	D0=(5)	=nlCNT
 	A=DAT0	A
@@ -108,63 +110,61 @@ pRoom	GOSBVL	=GETTEMP		D0 = block, C = nibbles
 pNext	C=R2
 	C=C-1	A
 	IFNZ	fSX
-	GONC	pNx1			SX: pEnd out of GOC's reach
+	GONC	pNx1		SX: pEnd out of GOC's reach
 	GOTO	pEnd
 pNx1
 	ELSE
 	GOC	pEnd
 	ENDIF
 	R2=C
-	C=R1				level 1: #port
+	C=R1			level 1: #port
 	GOSUB	pLevel
 	DAT1=A	B
 	D1=D1+	2
-	C=C+CON	A,10			level 3: #ram
+	C=C+CON	A,10		level 3: #ram
 	GOSUB	pLevel
 	DAT1=A	1
 	D1=D1+	1
-	C=C-CON	A,5			level 2: EOS
+	C=C-CON	A,5		level 2: EOS
 	GOSUB	pLevel
 	IFNZ	fSX
-	RSTK=C				SX: A = 5k, the EOS in the cell
-	LC(5)	=PORT0EOS		  PORT0EOS+5k
+	RSTK=C			SX: A = 5k, the EOS in the cell
+	LC(5)	=PORT0EOS	  PORT0EOS+5k
 	A=A+C	A
 	D0=A
 	A=DAT0	A
 	C=RSTK
 	ENDIF
 	R3=A
-	C=C+CON	A,10			level 4: start, access
+	C=C+CON	A,10		level 4: start, access
 	GOSUB	pLevel
 	B=A	A
-	IFNZ	fSX
-	A=0	A			SX: no covered ports, no access
-	ELSE
+	IFZER	fSX
 	D0=D0+	5
 	A=DAT0	A
-	ENDIF
 	R4=A
-	C=C+CON	A,5			level 5: #size
+	ENDIF
+	C=C+CON	A,5		level 5: #size
 	R1=C
 	GOSUB	pLevel
 	C=A	A
 	A=R3
-	A=A-B	A			used
-	C=C-A	A			free
+	A=A-B	A		used
+	C=C-A	A		free
 	DAT1=C	A
 	D1=D1+	5
 	DAT1=A	A
 	D1=D1+	5
 	C=R1
-	C=C+CON	A,5			next group
+	C=C+CON	A,5		next group
 	R1=C
 	GOSUB	pWalk
 	GOTO	pNext
 * attached to HOME: the 13-nibble entries after the count (GX_SETSRRP);
-* no room test: >= 496 nibbles are left here (last pWl test >= 1024, a
-* step <= 528), enough for 2 + 3 + 3 per library up to 163 libraries
-pEnd	LC(2)	#FF
-	DAT1=C	B
+* no room test: the last pWl test left >= 1024, only the end path (<= 2)
+* ran since, so >= 1020 are left: 2 + 3 + 3 per library fits up to 339
+* attached libraries (more never happen: vouched, not checked)
+pEnd	DAT1=C	B		C[B] = #FF: the count's borrow
 	D1=D1+	2
 	D0=(5)	=USEROB
 	C=DAT0	A
@@ -178,9 +178,9 @@ pAt	B=B-1	A
 	GOC	pAtE
 	GOSUB	pX3
 	D0=D0+	13
-	GOTO	pAt
+	GONC	pAt		`= GOTO` carry clear by D0=D0+ 13
 pAtE	AD1EX
-	GOSBVL	=Clean$R0		string length, shrink
+	GOSBVL	=Clean$R0	string length, shrink
 	A=R0
 	D0=A
 	D0=D0+	5
@@ -192,17 +192,21 @@ pAtE	AD1EX
 	A=R0
 	A=A+CON	A,10
 	DAT1=A	A
-	GOSUB	pDrop			push the table: GPPushA checks the room
-	A=R0				  (none listed: nothing dropped) and GCs
-	GOVLNG	=GPPushALp		  with it in OSAVE (PUSHA would lose it)
+	GOSUB	pDrop		push the table: GPPushA checks the room
+	A=R0			  (none listed: nothing dropped) and GCs
+	GOVLNG	=GPPushALp	  with it in OSAVE (PUSHA would lose it)
 **********************************************************************
-* Name:		pDrop
-* Description:	drop the 5 stack levels of each port group (also before the
+* Name:   pDrop
+* Entry:  @nlCNT[A] = n (port groups left on the stack)
+* Exit:   D1 = ->above (the stack above the groups)
+*         D[A] = free (memory, grown)
+*         (RPL pointers saved)
+* Uses:   A[A]-D[A] R2 D0 D1 CRY
+* RSTK:   1 (GETPTR)
+*
+* Description:
+* drop the 5 stack levels of each port group (also before the
 *		walk's error), D = free memory given back
-* Entry:	nlCNT = groups left on the stack
-* Exit:		D1 above the groups, D[A] grown, RPL pointers saved
-* Uses:		A[A] B[A] C[A] D[A] R2[W] D0 D1 CRY
-* RSTK:		1 (GETPTR)
 **********************************************************************
 pDrop	D1=(5)	=nlCNT
 	C=DAT1	A
@@ -223,10 +227,11 @@ pDrop	D1=(5)	=nlCNT
 	CD1EX
 	GOVLNG	=SAVPTR
 **********************************************************************
-* Name:		pLevel
-* Entry:	C[A] = address of a stack level
-* Exit:		A[A] = the 5 nibbles at +5 of that object, D0 = there
-* Uses:		A[A] D0 CRY
+* Name:   pLevel
+* Entry:  C[A] = ->level (a stack level)
+* Exit:   A[A] = x (the 5 nibbles at +5 of that object)
+*         D0 = ->x
+* Uses:   A[A] D0 CRY
 **********************************************************************
 pLevel	D0=C
 	A=DAT0	A
@@ -240,37 +245,48 @@ pX3	A=DAT0	X
 	D1=D1+	3
 	RTN
 **********************************************************************
-* Name:		pWalk
-* Description:	the start B into the table, then the objects from B to the EOS R3,
+* Name:   pWalk
+* Entry:  B[A] = start, R3[A] = EOS, R4[A] = access, D1 = table
+*         D[A] = end (of the table block)
+*         P = 0
+* Exit:   D1 = ->end (behind the entries)
+*         D[A] R2[A] kept
+*         (or Insufficient Memory, the groups dropped)
+* Uses:   A B[A] C D0 D1 ST0 CRY
+* RSTK:   2 (access entry, pAcc)
+*
+* Description:
+* the start B into the table, then the objects from B to the EOS R3,
 *		the port uncovered by R4 (0 = not covered); table end = kind 0
-* Entry:	B[A] = start, R3[A] = EOS, R4[A] = access, D1 = table
-* Exit:		D1 behind the entries, or Insufficient Memory (groups dropped)
-* Uses:		A[W] B[A] C[W] D[A] R2[W] D0 D1 ST0 P CRY
-* RSTK:		2 (access entry, pAcc)
 **********************************************************************
 pWalk	C=B	A
 	DAT1=C	A
 	D1=D1+	5
+	IFZER	fSX
 	C=R4
 	?C=0	A
 	GOYES	pW0
 	P=	0
 	GOSUB	pAcc
+	ENDIF
 pW0	A=B	A
 	D0=A
-pWl	AD1EX				room left, before the EOS test: also once
-	D1=A				  per port (empty ones too), so no unchecked
-	C=D	A			  stretch exceeds ~540 nibbles (D1 < D: block
-	C=C-A	A			  >= 1024, each step < 1024, no wrap)
+pWl	AD1EX			`room` left, before the EOS test: also once
+	D1=A			  per port (empty ones too), so no unchecked
+	C=D	A		  stretch exceeds ~540 nibbles (D1 < D: block
+	C=C-A	A		  >= 1024, each step < 1024, no wrap)
 	LA(5)	1024
 	?C>=A	A
 	GOYES	pWeos
-pWfull	C=R4
+pWfull
+	IFZER	fSX
+	C=R4
 	?C=0	A
 	GOYES	pWf0
 	P=	1
 	GOSUB	pAcc
-pWf0	GOSUB	pDrop			port groups off the stack
+	ENDIF
+pWf0	GOSUB	pDrop		port groups off the stack
 	GOVLNG	=GPMEMERR
 pWeos	A=R3
 	CD0EX
@@ -284,23 +300,27 @@ pWeos	A=R3
 	LC(5)	=DOBAK
 	?A=C	A
 	GOYES	pWbak
-	LC(1)	3			unknown: the walk stops
+	LC(1)	3		unknown: the walk stops
 	DAT1=C	1
 	D1=D1+	1
-pWend	C=0	A			kind 0
+pWend	C=0	A		kind 0
 	DAT1=C	1
 	D1=D1+	1
+	IFNZ	fSX
+	RTN
+	ELSE
 	C=R4
 	?C=0	A
 	RTNYES
 	P=	1
-pAcc	C=R4				jump to the access entry, P = action
+pAcc	C=R4			jump to the access entry, P = action
 	RSTK=C
-	RTN
+	RTN			`jump: =ACCESSPort` (its port's vector)
+	ENDIF
 pWlib	ST=1	0
 	LC(1)	1
-	GOC	pWobj			= GOTO: carry set by ?A=C
-pWbak	ST=0	0			kind 2 = C[0], the low nibble of DOBAK (#02B62)
+	GOC	pWobj		`= GOTO` carry set by ?A=C
+pWbak	ST=0	0		kind 2 = C[0], the low nibble of DOBAK (#02B62)
 pWobj	DAT1=C	1
 	D1=D1+	1
 	AD0EX
@@ -308,13 +328,13 @@ pWobj	DAT1=C	1
 	D0=A
 	D0=D0+	5
 	A=DAT0	A
-	A=A+CON	A,5			size
+	A=A+CON	A,5		size
 	DAT1=A	A
 	D1=D1+	5
 	D0=D0+	5
 	?ST=0	0
 	GOYES	pWname
-	C=0	A			library: skip the title to the number
+	C=0	A		library: skip the title to the number
 	C=DAT0	B
 	?C=0	B
 	GOYES	pWl0
@@ -328,7 +348,7 @@ pWl0	D0=D0+	2
 	A=B	A
 	A=A+CON	A,10
 	D0=A
-pWname	C=0	A			n, then n bytes
+pWname	C=0	A		n, then n bytes
 	C=DAT0	B
 pWcp	A=DAT0	B
 	DAT1=A	B
@@ -338,7 +358,7 @@ pWcp	A=DAT0	B
 	GONC	pWcp
 	?ST=1	0
 	GOYES	pWnext
-	D0=D0+	2			backup: n name n, then its object
+	D0=D0+	2		backup: n name n, then its object
 	A=DAT0	A
 	DAT1=A	A
 	D1=D1+	5
